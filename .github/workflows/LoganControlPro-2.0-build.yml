@@ -1,0 +1,43 @@
+name: Build Logan Control Pro 2.0
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'LoganControlPro-2.0-source.zip'
+      - '.github/workflows/LoganControlPro-2.0-build.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Extract project and install SDK
+        run: |
+          unzip -q LoganControlPro-2.0-source.zip -d android-source-v2
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Test decoder and driving estimates
+        run: |
+          cd android-source-v2
+          mkdir -p /tmp/logan-test
+          javac -d /tmp/logan-test app/src/main/java/ru/logancontrol/pro/Obd.java app/src/main/java/ru/logancontrol/pro/DriveEstimate.java tests/ObdTest.java tests/DriveEstimateTest.java
+          java -cp /tmp/logan-test ru.logancontrol.pro.ObdTest
+          java -cp /tmp/logan-test ru.logancontrol.pro.DriveEstimateTest
+      - name: Build APK
+        run: |
+          gradle -p android-source-v2 :app:assembleDebug --no-daemon --stacktrace
+          mkdir -p out
+          cp android-source-v2/app/build/outputs/apk/debug/app-debug.apk out/LoganControlPro-2.0-alpha1.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LoganControlPro-2.0-alpha1
+          path: out/LoganControlPro-2.0-alpha1.apk
+          if-no-files-found: error
