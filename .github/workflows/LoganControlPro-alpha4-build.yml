@@ -1,4 +1,4 @@
-name: Build Logan Control Pro Alpha 4
+name: Build Logan Control Pro Alpha 4 (SDK fix)
 on:
   workflow_dispatch:
   push:
@@ -20,10 +20,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Extract project and install SDK
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Extract project and verify SDK
         run: |
           unzip -q LoganControlPro-2.0-alpha4-source.zip -d android-source-v2
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          command -v sdkmanager
+          test -f "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms/android-35/android.jar"
+          test -x "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0/aapt2"
           grep -F "versionName '2.0-alpha4'" android-source-v2/app/build.gradle
           sed -i "s/applicationId 'ru.logancontrol.pro.v2'/applicationId 'ru.logancontrol.pro.v2.alpha4'/" android-source-v2/app/build.gradle
           grep -F "applicationId 'ru.logancontrol.pro.v2.alpha4'" android-source-v2/app/build.gradle
@@ -38,7 +44,7 @@ jobs:
       - name: Build APK
         run: |
           gradle -p android-source-v2 :app:assembleDebug --no-daemon --stacktrace
-          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging android-source-v2/app/build/outputs/apk/debug/app-debug.apk > /tmp/logan-apk.txt
+          "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0/aapt2" dump badging android-source-v2/app/build/outputs/apk/debug/app-debug.apk > /tmp/logan-apk.txt
           grep -F "package: name='ru.logancontrol.pro.v2.alpha4'" /tmp/logan-apk.txt
           grep -F "versionName='2.0-alpha4'" /tmp/logan-apk.txt
           mkdir -p out
