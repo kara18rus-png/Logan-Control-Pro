@@ -1,0 +1,50 @@
+name: Build Logan Control Pro Alpha 4
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'LoganControlPro-2.0-alpha4-source.zip'
+      - '.github/workflows/LoganControlPro-alpha4-build.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Extract project and install SDK
+        run: |
+          unzip -q LoganControlPro-2.0-alpha4-source.zip -d android-source-v2
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          grep -F "versionName '2.0-alpha4'" android-source-v2/app/build.gradle
+          sed -i "s/applicationId 'ru.logancontrol.pro.v2'/applicationId 'ru.logancontrol.pro.v2.alpha4'/" android-source-v2/app/build.gradle
+          grep -F "applicationId 'ru.logancontrol.pro.v2.alpha4'" android-source-v2/app/build.gradle
+          sed -i 's/android:label="Logan Control Pro 2.0"/android:label="Logan Control Pro Alpha 4"/' android-source-v2/app/src/main/AndroidManifest.xml
+      - name: Test decoder and driving estimates
+        run: |
+          cd android-source-v2
+          mkdir -p /tmp/logan-test
+          javac -d /tmp/logan-test app/src/main/java/ru/logancontrol/pro/Obd.java app/src/main/java/ru/logancontrol/pro/DriveEstimate.java tests/ObdTest.java tests/DriveEstimateTest.java
+          java -cp /tmp/logan-test ru.logancontrol.pro.ObdTest
+          java -cp /tmp/logan-test ru.logancontrol.pro.DriveEstimateTest
+      - name: Build APK
+        run: |
+          gradle -p android-source-v2 :app:assembleDebug --no-daemon --stacktrace
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging android-source-v2/app/build/outputs/apk/debug/app-debug.apk > /tmp/logan-apk.txt
+          grep -F "package: name='ru.logancontrol.pro.v2.alpha4'" /tmp/logan-apk.txt
+          grep -F "versionName='2.0-alpha4'" /tmp/logan-apk.txt
+          mkdir -p out
+          cp android-source-v2/app/build/outputs/apk/debug/app-debug.apk out/LoganControlPro-2.0-alpha4.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LoganControlPro-2.0-alpha4
+          path: out/LoganControlPro-2.0-alpha4.apk
+          if-no-files-found: error
