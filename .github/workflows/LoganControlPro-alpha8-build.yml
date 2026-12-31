@@ -1,0 +1,52 @@
+name: Build Logan Control Pro Alpha 8
+on:
+  workflow_dispatch:
+  push:
+    branches: [alpha8-test]
+    paths:
+      - 'LoganControlPro-2.0-alpha8-source.zip'
+      - 'release8.patch'
+      - '.github/workflows/LoganControlPro-alpha8-build.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Extract source and test OBD
+        run: |
+          unzip -q LoganControlPro-2.0-alpha7-source.zip -d android-source-v2
+          patch -d android-source-v2 -p1 < release8.patch
+          cd android-source-v2
+          mkdir -p /tmp/logan-test
+          javac -d /tmp/logan-test app/src/main/java/ru/logancontrol/pro/Obd.java app/src/main/java/ru/logancontrol/pro/DriveEstimate.java tests/ObdTest.java tests/DriveEstimateTest.java
+          java -cp /tmp/logan-test ru.logancontrol.pro.ObdTest
+          java -cp /tmp/logan-test ru.logancontrol.pro.DriveEstimateTest
+      - name: Compile release APK (private signing is done separately)
+        run: |
+          gradle -p android-source-v2 :app:assembleRelease --no-daemon --stacktrace
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0"
+          APK=android-source-v2/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$SDK/aapt2" dump badging "$APK" > /tmp/logan-apk.txt
+          grep -F "package: name='ru.logancontrol.pro.v2.stable'" /tmp/logan-apk.txt
+          grep -F "versionCode='28'" /tmp/logan-apk.txt
+          grep -F "versionName='2.0-alpha8'" /tmp/logan-apk.txt
+          mkdir -p out
+          cp "$APK" out/LoganControlPro-2.0-alpha8-unsigned.apk
+          cp "$SDK/lib/apksigner.jar" out/apksigner.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LoganControlPro-2.0-alpha8-unsigned
+          path: out/
+          if-no-files-found: error

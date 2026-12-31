@@ -1,0 +1,395 @@
+diff -ruN alpha7/README.md alpha8/README.md
+--- alpha7/README.md	2026-12-30 22:52:19.989537705 +0100
++++ alpha8/README.md	2026-12-31 10:14:52.365509534 +0100
+@@ -1,3 +1,3 @@
+-# Logan Control Pro 2.0 Alpha 7
++# Logan Control Pro 2.0 Alpha 8
+ Renault Logan 2008 phase 1, K7J. Revised rotatable graphite 3D model, weather overlay, automatic weather by optional location permission, existing OBD/GPS and music/voice. Radar deferred. Map uses OpenStreetMap in-app; route hands off to installed maps / Yandex Maps. 
+-Stable application ID ru.logancontrol.pro.v2.stable; versionCode 27. Earlier debug-signed package uses a different ID, so Alpha 7 installs alongside it. Sign every subsequent stable update with the same private release key; never put the key or password in the repo.
++Stable application ID ru.logancontrol.pro.v2.stable; versionCode 28. Earlier debug-signed package uses a different ID, so Alpha 8 installs alongside it. Sign every subsequent stable update with the same private release key; never put the key or password in the repo.
+diff -ruN alpha7/app/build.gradle alpha8/app/build.gradle
+--- alpha7/app/build.gradle	2026-12-30 22:52:19.950883701 +0100
++++ alpha8/app/build.gradle	2026-12-31 00:06:17.000000000 +0100
+@@ -6,8 +6,8 @@
+         applicationId 'ru.logancontrol.pro.v2.stable'
+         minSdk 26
+         targetSdk 34
+-        versionCode 27
+-        versionName '2.0-alpha7'
++        versionCode 28
++        versionName '2.0-alpha8'
+     }
+     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ }
+diff -ruN alpha7/app/src/main/AndroidManifest.xml alpha8/app/src/main/AndroidManifest.xml
+--- alpha7/app/src/main/AndroidManifest.xml	2026-12-30 22:52:19.951412597 +0100
++++ alpha8/app/src/main/AndroidManifest.xml	2026-12-31 10:14:26.580764793 +0100
+@@ -13,7 +13,7 @@
+         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
+     </queries>
+-    <application android:label="Logan Control Pro Alpha 7" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
++    <application android:label="Logan Control Pro Alpha 8" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
+         <service android:name="ru.logancontrol.pro.MusicAccess" android:label="Logan Control Pro • управление музыкой" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
+             <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+         </service>
+diff -ruN alpha7/app/src/main/assets/logan3d.html alpha8/app/src/main/assets/logan3d.html
+--- alpha7/app/src/main/assets/logan3d.html	2026-12-30 22:52:19.957282251 +0100
++++ alpha8/app/src/main/assets/logan3d.html	2026-12-31 10:14:52.057761703 +0100
+@@ -1,17 +1,37 @@
+ <!doctype html><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+-<style>html,body,canvas{width:100%;height:100%;margin:0;overflow:hidden;background:transparent;touch-action:none}#shadow{position:absolute;left:15%;right:15%;top:63%;height:28%;background:radial-gradient(ellipse,rgba(0,0,0,.7),rgba(0,0,0,.0) 69%);pointer-events:none}canvas{position:relative}#weather{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}#error{position:absolute;inset:15px;color:white;font:14px sans-serif;text-align:center;display:none}</style><div id="shadow"></div><canvas id="canvas"></canvas><canvas id="weather"></canvas><div id="error">3D недоступно на этом устройстве. В разделе «Ещё» можно выбрать фото.</div><script src="mesh.js"></script><script>
++<style>html,body,canvas{width:100%;height:100%;margin:0;overflow:hidden;background:transparent;touch-action:none}#shadow{position:absolute;left:15%;right:15%;top:63%;height:28%;background:radial-gradient(ellipse,rgba(0,0,0,.7),rgba(0,0,0,.0) 69%);pointer-events:none}canvas{position:relative}#weather{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}#error{position:absolute;inset:15px;color:white;font:14px sans-serif;text-align:center;display:none}</style><div id="shadow"></div><canvas id="canvas"></canvas><canvas id="weather"></canvas><div id="error">3D недоступно на этом устройстве. В разделе «Настройки» можно выбрать фото.</div><script src="mesh.js"></script><script>
+ (function(){try{
+ const c=document.getElementById('canvas'),gl=c.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false});if(!gl)throw Error();
+ function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+-let prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,'attribute vec3 p,n,co; uniform mat3 r; uniform vec2 s; varying vec3 v,nm;void main(){vec3 q=r*p;nm=r*n;v=co;gl_Position=vec4(q.x*s.x,q.y*s.y,-q.z*.6,1.);}'));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 v,nm;uniform float night;void main(){vec3 n=normalize(nm);if(n.z<0.)n=-n;float d=max(0.,dot(n,normalize(vec3(-.55,.9,.65))));float fill=max(0.,dot(n,normalize(vec3(.8,.35,.5))));float sp=pow(max(0.,dot(n,normalize(vec3(-.28,.55,1.)))),28.);float rim=pow(1.-abs(n.z),2.);vec3 col=pow(max(v,vec3(.001)),vec3(.4545))*(.38+.61*d+.21*fill)+vec3(.14,.16,.19)*(sp+.24*rim);float band=exp(-pow(abs((n.y-.36)*6.),2.));if(v.r<.10 && v.b>v.r*1.35){col+=vec3(.12,.16,.22)*band+vec3(.054,.071,.089)*smoothstep(.42,.85,n.y);if(v.r<.02)col*=.75;}if(v.r>.4)col=max(col,v*.75);col=mix(col,col*vec3(.62,.72,.90)+vec3(.025,.035,.06),night);gl_FragColor=vec4(col,1.);}'));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error();gl.useProgram(prog);
++let prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,'attribute vec3 p,n,co;attribute float hub;uniform vec2 spin;varying float height; uniform mat3 r; uniform vec2 s; varying vec3 v,nm;void main(){vec3 pos=p;vec3 normal=n;if(abs(hub)>.1){mat2 turn=mat2(spin.x,spin.y,-spin.y,spin.x);vec2 center=vec2(hub,-.1205);pos.xz=center+turn*(p.xz-center);normal.xz=turn*n.xz;}height=pos.z;vec3 q=r*pos;nm=r*normal;v=co;gl_Position=vec4(q.x*s.x,q.y*s.y,-q.z*.6,1.);}'));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 v,nm;uniform float night;varying float height;void main(){vec3 n=normalize(nm);if(n.z<0.)n=-n;float d=max(0.,dot(n,normalize(vec3(-.55,.9,.65))));float fill=max(0.,dot(n,normalize(vec3(.8,.35,.5))));float sp=pow(max(0.,dot(n,normalize(vec3(-.28,.55,1.)))),28.);float rim=pow(1.-abs(n.z),2.);vec3 col=pow(max(v,vec3(.001)),vec3(.4545))*(.38+.61*d+.21*fill)+vec3(.14,.16,.19)*(sp+.24*rim);float band=exp(-pow(abs((n.y-.36)*6.),2.));if(v.r<.10 && v.b>v.r*1.35){col+=vec3(.12,.16,.22)*band+vec3(.054,.071,.089)*smoothstep(.42,.85,n.y);if(v.r<.02)col*=.75;}if(v.r>.4)col=max(col,v*.75);if(abs(v.r-.058)<.002||abs(v.r-.014)<.001||abs(v.r-.006)<.001){float sky=smoothstep(-.25,.25,n.y);float line=exp(-abs(n.y-.17+height*.48)*28.);col=col*mix(vec3(.64,.62,.60),vec3(1.05,1.08,1.11),sky)+vec3(.11,.15,.19)*line+vec3(.055,.078,.11)*sky;}col=mix(col,col*vec3(.62,.72,.90)+vec3(.025,.035,.06),night);gl_FragColor=vec4(col,1.);}'));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error();gl.useProgram(prog);
+ let bytes=atob(meshData),a=new Uint8Array(bytes.length);for(let i=0;i<bytes.length;i++)a[i]=bytes.charCodeAt(i);let vertices=new Float32Array(a.buffer);let b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);['p','n','co'].forEach((name,i)=>{let l=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,36,i*12)});gl.enable(gl.DEPTH_TEST);
++const hubs=new Float32Array(vertices.length/9);
++for(let i=0;i<vertices.length;i+=27){
++ let x=vertices[i],y=vertices[i+1],z=vertices[i+2],red=vertices[i+6],hub=x<0?-.3015:.3085;
++ if(Math.abs(y)>.13&&Math.hypot(x-hub,z+.1205)<.073&&[.018,.54,.027,.105,.9,.008].some(r=>Math.abs(red-r)<.0006)){
++ let ok=true;for(let j=i;j<i+27;j+=9)if(Math.hypot(vertices[j]-hub,vertices[j+2]+.1205)>.074)ok=false;
++ if(ok)hubs.fill(hub,i/9,i/9+3);
++ }
++ // Enlarge the transparent headlamp housings and recess the projector lenses.
++ for(let j=i;j<i+27;j+=9){if(vertices[j]<-.46&&Math.abs(vertices[j+1])>.075&&vertices[j+2]>-.041){
++ if(Math.abs(red-.58)<.001||Math.abs(red-.65)<.001){vertices[j+2]=-.019+(vertices[j+2]+.019)*1.37;vertices[j+1]*=1.03;}
++ if(Math.abs(red-.082)<.001||Math.abs(red-.96)<.001)vertices[j]+=.006;
++ }}
++}
++gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
++const hb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,hb);gl.bufferData(gl.ARRAY_BUFFER,hubs,gl.STATIC_DRAW);
++const loc=gl.getAttribLocation(prog,"hub");gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,1,gl.FLOAT,false,0,0);
++let phase=0,velocity=0,last=0,frame=0,stamp=0;
++function roll(t){frame=0;if(!velocity||t-stamp>2500||document.hidden)return;if(t-last>=32){phase=(phase+Math.min(70,t-last)*velocity*.00087)%6.283185;last=t;draw()}frame=requestAnimationFrame(roll)}
++window.drive=v=>{velocity=Number(v)||0;stamp=performance.now();if(velocity&&!frame){last=stamp;frame=requestAnimationFrame(roll)}};
++
+ let weatherNight=0,weatherCode=-1,weatherFrame=0;
+-let yaw=-.82,pitch=.21,zoom=1,points=new Map(),dist=0;
++let yaw=-.71,pitch=.21,zoom=1,points=new Map(),dist=0;
+ function draw(){let dpr=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(c.clientWidth*dpr)),h=Math.max(1,Math.round(c.clientHeight*dpr));if(c.width!==w||c.height!==h){c.width=w;c.height=h}gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);let a=Math.cos(yaw),b=Math.sin(yaw),u=Math.cos(pitch),v=Math.sin(pitch);
+ // Blender coordinates: Z up. Camera looks across XY ground plane.
+-gl.uniformMatrix3fv(gl.getUniformLocation(prog,'r'),false,new Float32Array([a,-b*v,b*u,b,a*v,-a*u,0,u,v]));let k=1.94*zoom;gl.uniform2f(gl.getUniformLocation(prog,'s'),k*Math.min(1,1.65*h/w),k*Math.min(w/h,1.65));gl.uniform1f(gl.getUniformLocation(prog,"night"),weatherNight);gl.drawArrays(gl.TRIANGLES,0,vertices.length/9)}
++gl.uniformMatrix3fv(gl.getUniformLocation(prog,'r'),false,new Float32Array([a,-b*v,b*u,b,a*v,-a*u,0,u,v]));let k=2.04*zoom;gl.uniform2f(gl.getUniformLocation(prog,'s'),k*Math.min(1,1.65*h/w),k*Math.min(w/h,1.65));gl.uniform1f(gl.getUniformLocation(prog,"night"),weatherNight);gl.uniform2f(gl.getUniformLocation(prog,"spin"),Math.cos(phase),Math.sin(phase));gl.drawArrays(gl.TRIANGLES,0,vertices.length/9)}
+ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY]);if(points.size===2){let p=[...points.values()];dist=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])}};
+-c.onpointermove=e=>{if(!points.has(e.pointerId))return;let p=points.get(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY]);if(points.size===1){yaw+=(e.clientX-p[0])*.012;pitch=Math.max(-.55,Math.min(1.05,pitch+(e.clientY-p[1])*.007))}else if(points.size===2){let v=[...points.values()],d=Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1]);if(dist>0)zoom=Math.max(.65,Math.min(1.5,zoom*d/dist));dist=d}draw()};c.onpointerup=c.onpointercancel=e=>points.delete(e.pointerId);c.ondblclick=()=>{yaw=-.82;pitch=.21;zoom=1;draw()};window.onresize=draw;draw();
++c.onpointermove=e=>{if(!points.has(e.pointerId))return;let p=points.get(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY]);if(points.size===1){yaw+=(e.clientX-p[0])*.012;pitch=Math.max(-.55,Math.min(1.05,pitch+(e.clientY-p[1])*.007))}else if(points.size===2){let v=[...points.values()],d=Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1]);if(dist>0)zoom=Math.max(.65,Math.min(1.5,zoom*d/dist));dist=d}draw()};c.onpointerup=c.onpointercancel=e=>points.delete(e.pointerId);c.ondblclick=()=>{yaw=-.71;pitch=.21;zoom=1;draw()};window.onresize=draw;draw();
+ const w=document.getElementById("weather"),ctx=w.getContext("2d");const particles=Array.from({length:48},(_,i)=>({x:((i*137)%541)/541,y:((i*79)%293)/293,r:1+i%3}));
+ function paintWeather(ts){weatherFrame=0;const width=w.clientWidth,height=w.clientHeight;if(!width||!height)return;if(w.width!==width||w.height!==height){w.width=width;w.height=height}ctx.clearRect(0,0,width,height);const snow=(weatherCode>=71&&weatherCode<=77)||weatherCode===85||weatherCode===86;const rain=weatherCode>=51&&!snow;if(snow||rain){ctx.fillStyle="rgba(232,246,255,.82)";ctx.strokeStyle="rgba(111,194,238,.53)";ctx.lineWidth=1.1;for(const p of particles){const y=((p.y+ts*(snow?.00009:.00048))%1)*height;const x=((p.x+Math.sin(ts*.0008+p.y*8)*.026+1)%1)*width;ctx.beginPath();if(snow){ctx.arc(x,y,p.r*.65,0,Math.PI*2);ctx.fill()}else{ctx.moveTo(x,y);ctx.lineTo(x-4,y+12);ctx.stroke()}}weatherFrame=requestAnimationFrame(paintWeather)}}
+ window.setSceneWeather=(code,day)=>{weatherCode=code;weatherNight=day?0:1;draw();if(weatherFrame)cancelAnimationFrame(weatherFrame);paintWeather(performance.now());};
+diff -ruN alpha7/app/src/main/java/ru/logancontrol/pro/DriveEstimate.java alpha8/app/src/main/java/ru/logancontrol/pro/DriveEstimate.java
+--- alpha7/app/src/main/java/ru/logancontrol/pro/DriveEstimate.java	2026-12-29 14:00:36.000000000 +0100
++++ alpha8/app/src/main/java/ru/logancontrol/pro/DriveEstimate.java	2026-12-31 10:14:26.570865457 +0100
+@@ -4,8 +4,10 @@
+ final class DriveEstimate {
+     private static final double[] RPM_PER_KMH = {145, 79, 54, 38, 31};
+     static int gear(Double speed, Double rpm) {
+-        if (speed == null || rpm == null || speed < 9 || rpm < 900 ||
++        if (speed == null || rpm == null || speed < 1 || rpm < 500 ||
+                 !Double.isFinite(speed) || !Double.isFinite(rpm)) return 0;
++        if(speed < 9) return 1;
++        if(rpm<900)return 0;
+         double ratio = rpm / speed;
+         int idx = -1;
+         double best = Double.POSITIVE_INFINITY;
+@@ -16,13 +18,45 @@
+         // Reject values between gears or with clutch slipping; no synthetic neutral / reverse.
+         return best<=0.085 ? idx+1 : 0;
+     }
+-    static String mode(int gear, Double rpm, Double load) {
+-        if(gear==0 || rpm==null || load==null || !Double.isFinite(rpm) ||
+-                !Double.isFinite(load)) return "—";
+-        if(rpm<1500 && load>60) return "НАГРУЗКА";
+-        if(rpm>3600 || load>75) return "ДИНАМИКА";
+-        if(rpm>=1500 && rpm<=2800 && load<=52) return "ЭКО";
+-        return "ОБЫЧНЫЙ";
++
++    static final class Warm {
++        boolean armed, running;
++        boolean update(Double t, Double rpm, int threshold){
++            if(rpm==null)return false;
++            if(rpm==0){running=false;armed=false;return false;}
++            if(rpm<500||t==null)return false;
++            if(!running){running=true;armed=t<threshold-10;}
++            if(armed && t>=threshold){armed=false;return t<105;}
++            return false;
++        }
++    }
++    static final class Style {
++        String current="—", candidate="—";
++        long since,at;
++        double previous,acc;
++        String update(long now,Double v,Double rpm,Double load,Double throttle){
++            if(v==null||v<1||rpm==null||rpm<500||load==null){current=candidate="—";at=0;acc=0;return current;}
++            if(at==0||now-at>2500){previous=v;at=now;acc=0;}
++            if(now-at>=450){acc=.4*acc+.6*(v-previous)*1000/(3.6*(now-at));previous=v;at=now;}
++            double pedal=throttle==null?0:throttle;
++            String next=acc>1.55 && load>=75 && (rpm>3000||pedal>=55)?"АГРЕССИВНЫЙ":
++                acc>.85 && (load>55||pedal>35)||rpm>3400&&load>60?"ДИНАМИКА":
++                load<=50&&rpm<=2700&&pedal<=30&&acc<.45?"ЭКО":"ОБЫЧНЫЙ";
++            if(!candidate.equals(next)){candidate=next;since=now;}
++            if(current.equals("—")||now-since>=900)current=next;
++            return current;
++        }
++    }
++    static final class Needle {
++        double start,target=Double.NaN;
++        long at,span=180;
++        double read(Double sample,long now){
++            if(sample==null)return target=Double.NaN;
++            if(Double.isNaN(target)){start=target=sample;at=now;}
++            double t=Math.min(1,Math.max(0,(now-at)/(double)span));
++            double display=start+(target-start)*t*(2-t);
++            if(target!=sample){start=display;span=Math.max(100,Math.min(360,now-at));target=sample;at=now;}
++            return display;
++        }
+     }
+-    private DriveEstimate(){}
+ }
+diff -ruN alpha7/app/src/main/java/ru/logancontrol/pro/MainActivity.java alpha8/app/src/main/java/ru/logancontrol/pro/MainActivity.java
+--- alpha7/app/src/main/java/ru/logancontrol/pro/MainActivity.java	2026-12-30 22:52:19.955475151 +0100
++++ alpha8/app/src/main/java/ru/logancontrol/pro/MainActivity.java	2026-12-31 10:14:26.578528412 +0100
+@@ -42,9 +42,10 @@
+         handler.postDelayed(this,1000);
+     }};
+     private TextView status, sensorText; private Dashboard dash; private GraphView graph;
+-    private FrameLayout content; private int selectedTab=0, graphPid=0x05;
++    private FrameLayout content; private volatile int selectedTab=0, graphPid=0x05;
+     private final ArrayList<Sample> samples=new ArrayList<>();
+     private long demoStart, liveStart;
++    private DriveEstimate.Style style=new DriveEstimate.Style();
+     private int shownGear, pendingGear, gearCount;
+     private Button[] tabs;
+     private SofiaExtras extras;
+@@ -57,6 +58,7 @@
+     private final Runnable musicTick=new Runnable(){public void run(){if(destroyed||!foreground)return;if(selectedTab==7&&musicInfo!=null)updateMusic();if(lastWeatherRequest==0||SystemClock.elapsedRealtime()-lastWeatherRequest>=1800000)refreshWeather(false);handler.postDelayed(this,1000);}};
+     private static final int REQUEST_MAP=43,REQUEST_MIC=44,REQUEST_WEATHER=47;
+     private long lastWeatherRequest; private LocationListener weatherListener; private boolean sceneReady=false;
++    private final HashMap<String,Double> rates=new HashMap<>();
+     private final HashMap<String,Long> queryMs=new HashMap<>();
+     private final HashMap<String,Long> queryAt=new HashMap<>();
+     private Location recentLocation;
+@@ -132,6 +134,13 @@
+                 LinearLayout speakButtons=new LinearLayout(this);addButton(speakButtons,"Сказать команду",v->{if(wake!=null)wake.pause();extras.listen();});addButton(speakButtons,"Проверить голос",v->extras.say("Миша, София на связи."));panel.addView(speakButtons);CheckBox wakeSwitch=new CheckBox(this);wakeSwitch.setTextColor(WHITE);wakeSwitch.setText("Вызов по слову София (локальное распознавание, при открытом приложении)");wakeSwitch.setChecked(wake.enabled());wakeSwitch.setOnCheckedChangeListener((b,on)->wake.setEnabled(on));panel.addView(wakeSwitch);
+                 panel.addView(label("Команды: скорость, обороты, температура двигателя, погода, следующий трек, пауза, громче, навигация.",15,MUTED));
+                 CheckBox notice=new CheckBox(this);notice.setTextColor(WHITE);notice.setText("Голосовые предупреждения двигателя");notice.setChecked(extras.alerts);notice.setOnCheckedChangeListener((b,on)->{extras.alerts=on;getPreferences(0).edit().putBoolean("sofiaAlerts",on).apply();});panel.addView(notice);
++                int threshold=getPreferences(0).getInt("warmLimit",85);
++                TextView limit=label("Прогрев • "+threshold+" °C",16,WHITE);panel.addView(limit);
++                SeekBar sliderWarm=new SeekBar(this);sliderWarm.setMax(20);sliderWarm.setProgress(threshold-75);
++                sliderWarm.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
++                    public void onProgressChanged(SeekBar s,int n,boolean user){limit.setText("Прогрев • "+(n+75)+" °C");getPreferences(0).edit().putInt("warmLimit",n+75).apply();}
++                    public void onStartTrackingTouch(SeekBar s){} public void onStopTrackingTouch(SeekBar s){}
++                });panel.addView(sliderWarm);
+                 TextView volLabel=label("Громкость Софии: "+extras.volume+"%",15,WHITE);panel.addView(volLabel);
+                 SeekBar volume=new SeekBar(this);volume.setMax(20);volume.setProgress(extras.volume/5);volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+                     public void onProgressChanged(SeekBar s,int progress,boolean user){extras.volume=progress*5;volLabel.setText("Громкость Софии: "+extras.volume+"%");getPreferences(0).edit().putInt("sofiaVolume",extras.volume).apply();}
+@@ -157,7 +166,7 @@
+                 weatherText=label(extras.weatherLabel,16,WHITE);panel.addView(weatherText);addWeatherControls(panel);
+                 panel.addView(label("Logan Control Pro 2.0 • Sofia / 3D",22,WHITE));
+                 panel.addView(label("Renault Logan 2008 • 1.4 K7J • 195/60 R15",18,MUTED));
+-                panel.addView(label("Распознавание передачи и ЭКО — расчётные подсказки, требуют калибровки на автомобиле. Нейтраль и задняя передача не определяются. Нет управления ЭБУ.",16,WHITE));
++                panel.addView(label("Распознавание передачи и ЭКО — расчётные подсказки, требуют калибровки на автомобиле. N означает остановку. Положение рычага и задняя передача неизвестны. Нет управления ЭБУ.",16,WHITE));
+                 panel.addView(label("Детализированная 3D-модель. Голосовые подсказки и погода — София. Музыка и навигация в отдельных вкладках. Чтение кодов ошибок пока не подключено.",16,MUTED));
+                 LinearLayout modelControls=new LinearLayout(this);addButton(modelControls,"3D-модель",v->{use3D=true;getPreferences(0).edit().putBoolean("use3D",true).apply();showPage(0);});addButton(modelControls,"Фото Logan",v->{use3D=false;getPreferences(0).edit().putBoolean("use3D",false).apply();showPage(0);});panel.addView(modelControls);
+                 panel.addView(label("Не заменяет штатные приборы автомобиля. Настраивай приложение на стоянке.",16,AMBER));
+@@ -167,15 +176,18 @@
+         refreshViews();
+     }
+     private void refreshViews(){
+-        if(dash!=null)dash.invalidate();if(graph!=null)graph.invalidate();
++        if(dash!=null)dash.postInvalidateOnAnimation();if(graph!=null)graph.invalidate();
+         if(sensorText!=null)sensorText.setText(sensorSummary());
+     }
+     private void setStatus(String text,int color){status.setText(text);status.setTextColor(color);}
+     private void sample(){
++        style.update(SystemClock.elapsedRealtime(),values.get(13),values.get(12),values.get(4),values.get(17));
++        if(sceneReady&&carWeb!=null)carWeb.evaluateJavascript("window.drive&&window.drive("+values.get(13)+")",null);
+         int g=DriveEstimate.gear(values.get(0x0D),values.get(0x0C));
+         if(g==0){shownGear=0;pendingGear=0;gearCount=0;}
++        else if(g==1&&shownGear==0){shownGear=1;pendingGear=1;gearCount=0;}
+         else if(g==shownGear){pendingGear=g;gearCount=0;}
+-        else{if(pendingGear!=g){pendingGear=g;gearCount=1;}else gearCount++;if(gearCount>=2){shownGear=g;gearCount=0;}else shownGear=0;}
++        else{if(pendingGear!=g){pendingGear=g;gearCount=1;}else gearCount++;if(gearCount>=2){shownGear=g;gearCount=0;}}
+         samples.add(new Sample(SystemClock.elapsedRealtime(),values));if(samples.size()>240)samples.remove(0);
+         if(extras!=null&&live&&foreground)extras.checkAlerts(values.get(0x05),values.get(0x0C),volts);
+         refreshViews();
+@@ -188,7 +200,7 @@
+     }
+     private void post(int token,Runnable action){handler.post(()->{if(!destroyed&&generation.get()==token)action.run();});}
+     private void closeSocket(){BluetoothSocket s=socket;socket=null;if(s!=null)try{s.close();}catch(IOException ignored){}}
+-    private void stop(){generation.incrementAndGet();closeSocket();stopGpsUpdates();if(extras!=null)extras.resetAlerts();gps=false;live=false;demo=false;values.clear();volts=null;samples.clear();shownGear=0;pendingGear=0;gearCount=0;refreshViews();}
++    private void stop(){generation.incrementAndGet();closeSocket();stopGpsUpdates();if(extras!=null)extras.resetAlerts();gps=false;live=false;demo=false;style=new DriveEstimate.Style();values.clear();volts=null;queryAt.clear();rates.clear();samples.clear();shownGear=0;pendingGear=0;gearCount=0;refreshViews();}
+     private void disconnect(){stop();setStatus("Не подключено",MUTED);}
+     private void startDemo(){
+         stop();demo=true;demoStart=SystemClock.elapsedRealtime();setStatus("ДЕМО • не данные ЭБУ",AMBER);
+@@ -198,7 +210,7 @@
+             double speed=48+9*Math.sin(t*.36);double rpm=speed*54;
+             values.put(0x0D,speed);values.put(0x0C,rpm);values.put(0x05,83+3*Math.sin(t*.18));values.put(0x04,36+13*Math.sin(t*.5));values.put(0x0B,37+3*Math.sin(t*.42));
+             values.put(0x06,5+3*Math.sin(t*.8));values.put(0x07,9.375);values.put(0x0F,22.0);values.put(0x11,19.61);values.put(0x0E,6.0);values.put(0x14,0.65);volts=14.4;sample();
+-            handler.postDelayed(this,450);
++            handler.postDelayed(this,100);
+         }};tick.run();
+     }
+     private void startGps(){
+@@ -297,14 +309,14 @@
+                 // Keep one command in flight. Alternate a fast RPM/speed pair
+                 // with one secondary request, never wait for a full sensor scan.
+                 int emptyRounds=0, slowIndex=0;
+-                int[] slowPids={0x05,0x04,0x0B,0x06,0x05,0x0F,0x11,0x0E,0x07,0x14,-1};
++                int[] slowPids={0x05,0x04,0x11,0x0B,0x06,0x04,0x05,0x11,0x0F,0x0E,0x07,0x14,-1};
+                 while(generation.get()==token){
+                     Double rpm=Obd.decode(0x0C,exchange(in,out,Obd.command(0x0C),3500,token));
+                     post(token,()->{updateValue(0x0C,rpm);refreshViews();});
+                     Double speed=Obd.decode(0x0D,exchange(in,out,Obd.command(0x0D),3500,token));
+                     if(rpm==null&&speed==null){if(++emptyRounds>=2)throw new IOException("Нет данных ЭБУ.");}else emptyRounds=0;
+                     post(token,()->{updateValue(0x0D,speed);sample();});
+-                    int pid=slowPids[slowIndex++ % slowPids.length];
++                    int pid=slowPids[slowIndex++ % slowPids.length];if(selectedTab==0&&(pid==0x14||pid==0x0E))continue;
+                     if(slowIndex==slowPids.length)slowIndex=0;
+                     if(pid==-1){
+                         Double u=Obd.voltage(exchange(in,out,"ATRV",2500,token));
+@@ -314,7 +326,7 @@
+                         post(token,()->{updateValue(pid,val);refreshViews();});
+                     }
+                 }
+-            }catch(Exception e){post(token,()->{live=false;values.clear();volts=null;shownGear=0;pendingGear=0;gearCount=0;setStatus("Связь прервана",RED);refreshViews();alert(e.getMessage()==null?"Не удалось подключиться.":e.getMessage());});}
++            }catch(Exception e){post(token,()->{live=false;style=new DriveEstimate.Style();values.clear();volts=null;queryAt.clear();rates.clear();shownGear=0;pendingGear=0;gearCount=0;setStatus("Связь прервана",RED);refreshViews();alert(e.getMessage()==null?"Не удалось подключиться.":e.getMessage());});}
+             finally{if(s!=null)try{s.close();}catch(IOException ignored){}if(socket==s)socket=null;}
+         });
+     }
+@@ -323,7 +335,7 @@
+         long started=SystemClock.elapsedRealtime();out.write((cmd+"\r").getBytes(java.nio.charset.StandardCharsets.US_ASCII));out.flush();
+         long until=SystemClock.elapsedRealtime()+timeout;StringBuilder b=new StringBuilder();
+         while(SystemClock.elapsedRealtime()<until&&generation.get()==token){
+-            while(in.available()>0){int c=in.read();if(c<0)throw new EOFException();if(c=='>'){long duration=SystemClock.elapsedRealtime()-started;post(token,()->{queryMs.put(cmd,duration);queryAt.put(cmd,SystemClock.elapsedRealtime());});return b.toString();}if(b.length()<8192)b.append((char)c);}
++            while(in.available()>0){int c=in.read();if(c<0)throw new EOFException();if(c=='>'){long duration=SystemClock.elapsedRealtime()-started;post(token,()->{queryMs.put(cmd,duration);long stamp=started+duration;Long old=queryAt.put(cmd,stamp);if(old!=null&&stamp>old)rates.put(cmd,1000.0/(stamp-old));});return b.toString();}if(b.length()<8192)b.append((char)c);}
+             Thread.sleep(5);
+         }throw new IOException("Нет ответа адаптера: "+cmd);
+     }
+@@ -338,7 +350,7 @@
+             +"Дроссель: "+fmt(values.get(0x11),1)+" %    •    Зажигание: "+fmt(values.get(0x0E),1)+" °\n"
+             +"STFT: "+signed(values.get(0x06))+" %    •    LTFT: "+signed(values.get(0x07))+" %\n"
+             +"Лямбда 1: "+fmt(values.get(0x14),2)+" В    •    Напряжение ELM327: "+fmt(volts,1)+" В\n"
+-            +"Передача (расч.): "+(shownGear==0?"—":shownGear)+"    •    Режим (оценка): "+DriveEstimate.mode(shownGear,values.get(0x0C),values.get(0x04)) + timingSummary();
++            +"Передача (расч.): "+(shownGear==0?(values.get(0x0D)!=null&&values.get(0x0D)==0?"N":"—"):shownGear)+"    •    Режим (оценка): "+style.current + (live?"\nЧастота опроса • обороты "+fmt(rates.get("010C"),1)+" Гц • скорость "+fmt(rates.get("010D"),1)+" Гц":"") + timingSummary();
+     }
+     boolean isForegroundNow(){return foreground;}
+     void showExtrasPage(int p){showPage(p);}
+@@ -370,7 +382,7 @@
+     Location freshLocation(){return recentLocation!=null&&SystemClock.elapsedRealtimeNanos()-recentLocation.getElapsedRealtimeNanos()<15000000000L?recentLocation:null;}
+     void loadMap(double lat,double lon){if(mapWeb==null)return;mapWeb.loadUrl(String.format(Locale.US,"https://www.openstreetmap.org/export/embed.html?bbox=%.5f%%2C%.5f%%2C%.5f%%2C%.5f&layer=mapnik&marker=%.5f%%2C%.5f",lon-.025,lat-.015,lon+.025,lat+.015,lat,lon));}
+ 
+-    void roadChanged(){if(roadInfo!=null)roadInfo.setText(road.info+"\n"+road.dashboard());if(dash!=null)dash.invalidate();}
++    void roadChanged(){if(roadInfo!=null)roadInfo.setText(road.info+"\n"+road.dashboard());if(dash!=null)dash.postInvalidateOnAnimation();}
+     private void stopRoadLocation(){if(roadListener!=null&&locationManager!=null)try{locationManager.removeUpdates(roadListener);}catch(Exception ignored){}roadListener=null;}
+     private void startRoadLocation(){stopRoadLocation();if(!foreground||road==null||!road.enabled())return;if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},45);return;}locationManager=getSystemService(LocationManager.class);if(locationManager==null)return;roadListener=new LocationListener(){public void onLocationChanged(Location l){if(foreground&&fresh(l)){recentLocation=new Location(l);road.location(l);}}public void onProviderDisabled(String p){}public void onProviderEnabled(String p){}public void onStatusChanged(String p,int s,Bundle b){}};try{locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000L,0f,roadListener,Looper.getMainLooper());}catch(Exception ignored){}}
+     private String timingSummary(){StringBuilder b=new StringBuilder("\n\nВремя последнего ответа / возраст данных (мс):\n");for(String cmd:new String[]{"010C","010D","0105","010B","0106","0107","ATRV"}){Long t=queryMs.get(cmd),a=queryAt.get(cmd);if(t!=null&&a!=null&&live)b.append(cmd).append(": ").append(t).append(" / ").append(SystemClock.elapsedRealtime()-a).append("\n");}return b.toString();}
+@@ -425,7 +437,7 @@
+     class Dashboard extends View {
+         final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+         final Bitmap car=BitmapFactory.decodeResource(getResources(),R.drawable.logan);
+-        double smoothSpeed=Double.NaN,smoothRpm=Double.NaN;long lastDraw;
++        final DriveEstimate.Needle sp=new DriveEstimate.Needle(),tach=new DriveEstimate.Needle();long lastDraw;
+         final LoganModel model=new LoganModel();float lastTouchX;boolean dragging;
+         @Override public boolean onTouchEvent(android.view.MotionEvent e){
+             float sc=Math.min(getWidth()/1280f,getHeight()/570f);
+@@ -480,11 +492,9 @@
+             float sc=Math.min(w/1280f,h/570f);c.save();c.translate((w-1280*sc)/2,(h-570*sc)/2);c.scale(sc,sc);
+             txt(c,demo?"ДЕМОНСТРАЦИЯ":live?"ДАННЫЕ OBD-II":gps?"СКОРОСТЬ GPS":"ОЖИДАНИЕ СОЕДИНЕНИЯ",640,23,17,demo?AMBER:live||gps&&values.containsKey(0x0D)?GREEN:MUTED,true,true);
+             p.setColor(0xff172d3d);p.setShader(new RadialGradient(640,214,330,new int[]{0xff243f54, BG},null,Shader.TileMode.CLAMP));c.drawOval(325,40,955,385,p);p.setShader(null);
+-            long now=SystemClock.elapsedRealtime();double dt=Math.min(.10,Math.max(.016,(now-lastDraw)/1000.0));lastDraw=now;
+-            Double speed=values.get(0x0D),rpm=values.get(0x0C);double alpha=1-Math.exp(-dt*12);
+-            smoothSpeed=speed==null?Double.NaN:Double.isNaN(smoothSpeed)?speed:smoothSpeed+(speed-smoothSpeed)*alpha;
+-            smoothRpm=rpm==null?Double.NaN:Double.isNaN(smoothRpm)?rpm:smoothRpm+(rpm-smoothRpm)*alpha;
+-            if((speed!=null&&Math.abs(speed-smoothSpeed)>.1)||(rpm!=null&&Math.abs(rpm-smoothRpm)>2))postInvalidateOnAnimation();
++            long now=SystemClock.elapsedRealtime();double dt=Math.min(.10,Math.max(0,(now-lastDraw)/1000.0));lastDraw=now;
++            Double speed=values.get(0x0D),rpm=values.get(0x0C);double smoothSpeed=sp.read(speed,now),smoothRpm=tach.read(rpm,now);
++            if((speed!=null&&now-sp.at<sp.span)||(rpm!=null&&now-tach.at<tach.span))postInvalidateOnAnimation();
+             dial(c,170,207,146,speed,smoothSpeed,200,20,gps?"км/ч GPS":"км/ч",false);
+             dial(c,1110,207,146,rpm,smoothRpm,7000,1000,"об/мин",true);
+             if(use3D){if(carWeb==null)model.draw(c,speed==null?0:speed,dt);}
+@@ -492,10 +502,11 @@
+             weatherScene(c,now);
+             Double t=values.get(0x05);
+             metric(c,338,376,198,"Охлаждающая жидкость",fmt(t,0)+" °C",t==null?MUTED:t>=110?RED:t>=100?AMBER:WHITE);
+-            String mode=DriveEstimate.mode(shownGear,values.get(0x0C),values.get(0x04));int mc=mode.equals("ЭКО")?GREEN:mode.equals("НАГРУЗКА")?AMBER:mode.equals("ДИНАМИКА")?AMBER:CYAN;
+-            box(c,550,376,730,448,mc);txt(c,shownGear==0?"—":String.valueOf(shownGear),587,427,43,WHITE,true,true);txt(c,"РАСЧ. ПЕРЕДАЧА",640,395,12,MUTED,true,true);txt(c,mode,657,429,19,mc,true,true);
++            String mode=style.current;int mc=mode.equals("ЭКО")?GREEN:mode.equals("АГРЕССИВНЫЙ")?RED:mode.equals("ДИНАМИКА")?AMBER:CYAN;
++            box(c,550,376,730,448,mc);txt(c,shownGear==0?(speed!=null&&speed==0?"N":"—"):String.valueOf(shownGear),587,427,43,WHITE,true,true);txt(c,"РАСЧ. ПЕРЕДАЧА",640,395,12,MUTED,true,true);txt(c,mode,665,425,mode.length()>9?13:17,mc,true,true);
+             metric(c,744,376,198,"Напряжение ELM327",fmt(volts,1)+" В",WHITE);
+-            txt(c,"Renault Logan • 2008",640,365,16,MUTED,false,true);
++            String tip=shownGear>0&&shownGear<5&&rpm!=null&&rpm>2800&&values.get(4)!=null&&values.get(4)<55?"↑  "+(shownGear+1)+"  •  расчёт":shownGear>1&&rpm!=null&&rpm<1450&&values.get(4)!=null&&values.get(4)>65?"↓  "+(shownGear-1)+"  •  расчёт":"Renault Logan • 2008";
++            txt(c,tip,640,367,16,tip.startsWith("Renault")?MUTED:CYAN,false,true);
+             
+             String[] labs={"Давление во впуске","Кратк. коррекция","Долг. коррекция","Воздух на впуске"};
+             String[] vals={fmt(values.get(0x0B),0)+" кПа",signed(values.get(0x06))+" %",signed(values.get(0x07))+" %",fmt(values.get(0x0F),0)+" °C"};
+diff -ruN alpha7/app/src/main/java/ru/logancontrol/pro/SofiaExtras.java alpha8/app/src/main/java/ru/logancontrol/pro/SofiaExtras.java
+--- alpha7/app/src/main/java/ru/logancontrol/pro/SofiaExtras.java	2026-12-30 22:52:19.956988629 +0100
++++ alpha8/app/src/main/java/ru/logancontrol/pro/SofiaExtras.java	2026-12-31 10:14:26.572275390 +0100
+@@ -35,7 +35,7 @@
+     long weatherTime=0;
+     private int weatherGeneration=0;
+     private final Map<String,Long> lastAlert=new HashMap<>();
+-    private boolean warm,hot,low;
++    private final DriveEstimate.Warm warm=new DriveEstimate.Warm(); private boolean hot,low;
+     SofiaExtras(MainActivity a){
+         host=a;volume=a.getPreferences(0).getInt("sofiaVolume",70);alerts=a.getPreferences(0).getBoolean("sofiaAlerts",true);
+         tts=new TextToSpeech(a,status->a.runOnUiThread(()->{
+@@ -66,9 +66,8 @@
+         lastAlert.put(key,now);say(text);
+     }
+     void checkAlerts(Double temp,Double rpm,Double volts){
++        if(warm.update(temp,rpm,host.getPreferences(0).getInt("warmLimit",85))&&alerts&&ready&&host.isForegroundNow())say("Двигатель прогрет.");
+         if(temp!=null){
+-            if(temp>=85&&!warm){warm=true;announce("warm","Двигатель прогрелся.");}
+-            if(temp<78)warm=false;
+             if(temp>=105&&!hot){hot=true;announce("hot","Внимание, высокая температура охлаждающей жидкости. Проверь приборы.");}
+             if(temp<100)hot=false;
+         }
+@@ -77,7 +76,7 @@
+             if(volts>12.5)low=false;
+         }
+     }
+-    void resetAlerts(){warm=false;hot=false;low=false;}
++    void resetAlerts(){warm.running=false;warm.armed=false;hot=false;low=false;}
+     void listen(){
+         Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+diff -ruN alpha7/tests/DriveEstimateTest.java alpha8/tests/DriveEstimateTest.java
+--- alpha7/tests/DriveEstimateTest.java	2026-12-29 14:01:18.000000000 +0100
++++ alpha8/tests/DriveEstimateTest.java	2026-12-31 10:14:26.580859105 +0100
+@@ -2,6 +2,7 @@
+ public class DriveEstimateTest {
+     private static void eq(Object expected,Object actual){if(!expected.equals(actual))throw new AssertionError(expected+" != "+actual);}
+     public static void main(String[] args){
++        eq(1,DriveEstimate.gear(1.0,1000.0));
+         eq(1,DriveEstimate.gear(15.0,2175.0));
+         eq(2,DriveEstimate.gear(25.0,1975.0));
+         eq(3,DriveEstimate.gear(50.0,2700.0));
+@@ -11,10 +12,19 @@
+         eq(0,DriveEstimate.gear(40.0,820.0));
+         eq(0,DriveEstimate.gear(50.0,2300.0));
+         eq(0,DriveEstimate.gear(null,3000.0));
+-        eq("ЭКО",DriveEstimate.mode(4,2300.0,40.0));
+-        eq("НАГРУЗКА",DriveEstimate.mode(4,1300.0,75.0));
+-        eq("ДИНАМИКА",DriveEstimate.mode(3,4000.0,55.0));
+-        eq("—",DriveEstimate.mode(0,800.0,15.0));
+-        System.out.println("Drive estimate tests passed");
++
++        eq(1,DriveEstimate.gear(1.,780.));
++        DriveEstimate.Warm w=new DriveEstimate.Warm();
++        int n=0;
++        for(double temp:new double[]{20,84,85,79,77,86})if(w.update(temp,850.,85))n++;
++        eq(1,n);w.update(80.,0.,85);eq(false,w.update(86.,900.,85));
++        w.update(50.,0.,85);w.update(35.,800.,85);eq(true,w.update(85.,820.,85));
++        DriveEstimate.Style st=new DriveEstimate.Style();
++        eq("ЭКО",st.update(1000,30.,2000.,30.,18.));
++        for(int i=1;i<=5;i++)st.update(1000+i*500,30.+i*8,3800.,90.,80.);
++        eq("АГРЕССИВНЫЙ",st.current);eq("—",st.update(4200,0.,810.,20.,10.));
++        DriveEstimate.Needle needle=new DriveEstimate.Needle();
++        needle.read(0.,0);eq(0.,needle.read(60.,300));double mid=needle.read(60.,450);eq(true,mid>0&&mid<60);eq(60.,needle.read(60.,600));
++        System.out.println("Drive, warm-up and gauge tests passed");
+     }
+ }
