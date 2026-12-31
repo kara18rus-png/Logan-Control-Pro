@@ -78,7 +78,7 @@ diff -ruN '--exclude=mesh.js' alpha8/app/src/main/assets/logan3d.html alpha9/app
  window.setSceneWeather=(code,day)=>{weatherCode=code;weatherNight=day?0:1;draw();if(weatherFrame)cancelAnimationFrame(weatherFrame);paintWeather(performance.now());};
 diff -ruN '--exclude=mesh.js' alpha8/app/src/main/java/ru/logancontrol/pro/DriveEstimate.java alpha9/app/src/main/java/ru/logancontrol/pro/DriveEstimate.java
 --- alpha8/app/src/main/java/ru/logancontrol/pro/DriveEstimate.java	2026-12-31 10:14:26.570865457 +0100
-+++ alpha9/app/src/main/java/ru/logancontrol/pro/DriveEstimate.java	2026-12-31 11:21:40.061544112 +0100
++++ alpha9/app/src/main/java/ru/logancontrol/pro/DriveEstimate.java	2026-12-31 11:24:33.537856129 +0100
 @@ -3,22 +3,34 @@
  /** Approximate only: drivetrain ratios vary; cannot distinguish neutral from clutch disengagement. */
  final class DriveEstimate {
@@ -97,7 +97,7 @@ diff -ruN '--exclude=mesh.js' alpha8/app/src/main/java/ru/logancontrol/pro/Drive
 +        if(rpm==null||!Double.isFinite(rpm)||rpm<500)return UNKNOWN;
 +        if(speed<9)return 1;
 +        // A rolling car at idle, far below the lowest possible engaged ratio.
-+        if(speed>=20&&rpm<=1050&&rpm/speed<24)return NEUTRAL;
++        if(speed>=20&&rpm<=1050&&rpm/speed<27.5)return NEUTRAL;
 +        double ratio=rpm/speed;int idx=-1;double best=Double.POSITIVE_INFINITY;
          for(int i=0;i<RPM_PER_KMH.length;i++){
 -            double err = Math.abs(ratio / RPM_PER_KMH[i] - 1);
