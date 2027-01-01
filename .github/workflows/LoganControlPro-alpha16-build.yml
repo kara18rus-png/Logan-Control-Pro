@@ -3,7 +3,7 @@ on:
   push:
     branches: [build-alpha16-sofia]
     paths:
-      - 'visual16/**'
+      - 'street16/**'
       - '.github/workflows/LoganControlPro-alpha16-build.yml'
   workflow_dispatch:
 permissions:
@@ -29,8 +29,8 @@ jobs:
           cat build/alpha15/part-* > /tmp/LoganControlPro-Alpha16-final-source.zip
           echo '2f03cdd29ddcac550911b3061a37f4a3f49a4981e32bff560c300c1d51e78497  /tmp/LoganControlPro-Alpha16-final-source.zip' | sha256sum --check
           unzip -q /tmp/LoganControlPro-Alpha16-final-source.zip -d android-source-v2
-          patch -d android-source-v2 -p1 < visual16/scene.patch
-          python3 - android-source-v2 visual16/day.b64 <<'PY'
+          patch -d android-source-v2 -p1 < street16/scene.patch
+          python3 - android-source-v2 street16/day.b64 <<'PY'
           from pathlib import Path
           import base64,sys,re
           asset=Path(sys.argv[1])/'app/src/main/assets/logan3d.html'
