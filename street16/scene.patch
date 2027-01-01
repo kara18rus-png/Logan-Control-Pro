@@ -1,0 +1,413 @@
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -4,10 +4,14 @@
+     compileSdk 35
+     defaultConfig {
+-        applicationId 'ru.logancontrol.pro.v2.alpha15'
++        applicationId 'ru.logancontrol.pro.v2.alpha16'
+         minSdk 26
+         targetSdk 34
+-        versionCode 35
+-        versionName '2.0-alpha15-weather'
++        versionCode 36
++        versionName '2.0-alpha16-sofia'
+     }
+     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ }
++dependencies {
++    implementation 'net.java.dev.jna:jna:5.14.0@aar'
++    implementation 'com.alphacephei:vosk-android:0.3.47@aar'
++}
+--- a/tests/VoiceWeatherTest.java
++++ b/tests/VoiceWeatherTest.java
+@@ -3,5 +3,5 @@
+ public class VoiceWeatherTest {
+  public static void main(String[] args){
+-  String[][] pairs={{"София, переключи музыку!","next"},{"Соня, следующая песня","next"},{"Софья, предыдущий трек","prev"},{"эй София, включи следующий трек","next"},{"следующую песню","next"},{"переключи","next"},{"пауза","pause"},{"останови музыку","pause"},{"продолжай","play"},{"что играет","title"},{"София, убавь звук","quieter"},{"Открой график температуры","graph"},{"температура на улице","weather"},{"обнови погоду","refresh"},{"Софья, покажи машину сбоку","side"},{"покажи машину сзади","rear"},{"приблизь машину","in"},{"какие обороты","rpm"},{"температура двигателя","temp"},{"не переключай музыку","cancel"},{"маршрут до улицы Ленина","route"},{"Открой настройки","settings"},{"София, открой датчики","sensors"},{"Какая передача","gear"},{"Сколько вольт","volts"},{"фраза без команды",""}};
++  String[][] pairs={{"София переключи музыку назад","prev"},{"Софочка, сделай потише","quieter"},{"София, покажи автомобиль сбоку","side"},{"София сними с паузы","play"},{"София переключи на следующую песню","next"},{"София не надо переключать","cancel"},{"София следующая замена масла",""},{"София, переключи музыку!","next"},{"Соня, следующая песня","next"},{"Софья, предыдущий трек","prev"},{"эй София, включи следующий трек","next"},{"следующую песню","next"},{"переключи","next"},{"пауза","pause"},{"останови музыку","pause"},{"продолжай","play"},{"что играет","title"},{"София, убавь звук","quieter"},{"Открой график температуры","graph"},{"температура на улице","weather"},{"обнови погоду","refresh"},{"Софья, покажи машину сбоку","side"},{"покажи машину сзади","rear"},{"приблизь машину","in"},{"какие обороты","rpm"},{"температура двигателя","temp"},{"не переключай музыку","cancel"},{"маршрут до улицы Ленина","route"},{"Открой настройки","settings"},{"София, открой датчики","sensors"},{"Какая передача","gear"},{"Сколько вольт","volts"},{"фраза без команды",""}};
+   for(String[] pair:pairs)if(!VoiceIntent.action(pair[0]).equals(pair[1]))throw new AssertionError(pair[0]+" -> "+VoiceIntent.action(pair[0]));
+   if(VoiceIntent.choose(Arrays.asList("следующий трек"),true)!=null)throw new AssertionError();
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -14,5 +14,5 @@
+         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
+     </queries>
+-    <application android:label="Logan Control Pro Alpha 15" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
++    <application android:label="Logan Control Pro Alpha 16" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
+         <service android:name="ru.logancontrol.pro.MusicAccess" android:label="Logan Control Pro • управление музыкой" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
+             <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+--- a/app/src/main/assets/logan3d.html
++++ b/app/src/main/assets/logan3d.html
+@@ -84,5 +84,5 @@
+  }
+  if(floorMode==1){
+-   float foot=length(pos.xz/vec2(2.0,3.35));float fade=(1.-smoothstep(.43,1.14,foot))*.88;
++   float foot=length(pos.xz/vec2(2.0,3.35));float fade=(1.-smoothstep(.43,1.14,foot))*.98;
+    vec2 screen=gl_FragCoord.xy/viewportSize;
+    fade*=smoothstep(0.,.12,screen.y)*smoothstep(0.,.09,screen.x)*smoothstep(0.,.09,1.-screen.x);
+@@ -90,5 +90,5 @@
+    float fine=noise(pos.xz*220.),grain=noise(pos.xz*51.),patchNoise=noise(pos.xz*2.45);
+    float coarse=noise(pos.xz*15.3),stone=pow(noise(pos.xz*91.),3.);
+-   vec3 col=vec3(.026,.028,.031)*(.69+.26*grain+.15*fine+.21*coarse+.22*stone);
++   vec3 col=vec3(.026,.028,.031)*(.39+.37*grain+.31*fine+.42*coarse+.52*stone);
+    float puddle=wetness*smoothstep(.27,.58,patchNoise+coarse*.13);
+    col*=mix(1.,.43,wetness);
+@@ -96,8 +96,12 @@
+    float pile=snowfall*(.75+.25*smoothstep(.12,.70,patchNoise));
+    col=mix(col,snowCol,pile*.94);
+-   float under=exp(-pow(length(pos.xz/vec2(.80,1.89)),4.)*2.);
++   vec2 footprint=max(abs(pos.xz)-vec2(.49,1.54),vec2(0.));
++   float under=exp(-dot(footprint,footprint)*5.8);
++   float contact=0.;
+    float tyre=0.;
+-   for(int a=-1;a<=1;a+=2){for(int b=-1;b<=1;b+=2){vec2 p=(pos.xz-vec2(float(a)*.76,float(b)*1.315))/vec2(.19,.27);tyre=max(tyre,exp(-dot(p,p)*3.));}}
+-   float occ=max(under*.72,tyre*.98);
++   for(int a=-1;a<=1;a+=2){for(int b=-1;b<=1;b+=2){vec2 p=(pos.xz-vec2(float(a)*.76,float(b)*1.315))/vec2(.19,.27);tyre=max(tyre,exp(-dot(p,p)*1.6));
++   vec2 tirePatch=max(abs(p)-vec2(.38,.17),vec2(0.));
++   contact=max(contact,exp(-dot(tirePatch,tirePatch)*13.));}}
++   float occ=1.-(1.-under*.77)*(1.-tyre*.85)*(1.-contact);
+    float shade=shad(pos,vec3(0,1,0));
+    float sun=(1.-cloudiness)*mix(1.,.08,nightMode);
+@@ -108,7 +112,7 @@
+    vec3 c=col*(sky(vec3(0,1,0),1.)*.90+vec3(.36+.48*shade*sun));
+    c+=reflected*fr*(puddle*.85+.010);
+-   c*=1.-occ*.88;c*=mix(.68,1.,shade*sun+(1.-sun));
++   c*=1.-occ*.975;c*=mix(.68,1.,shade*sun+(1.-sun));
+    float salt=noise(pos.xz*13.+grain*.2);
+-   c*=1.+(salt-.5)*.11;
++   c*=1.+(salt-.5)*.25+(patchNoise-.5)*.21;
+    c+=vec3(.008,.010,.014)*wetness*pow(1.-nv,3.)*puddle*(1.-occ);
+    vec3 groundTone=tone(c);
+@@ -125,5 +129,21 @@
+  b.rgb*=vc;float m=clamp(metallic,0.,1.),r=clamp(roughness,.065,1.);
+  if(useMR==1){vec3 t=texture(mrTex,tex).rgb;m*=t.b;r=clamp(r*t.g,.065,1.);}
+- N=mappedNormal(N);vec3 R=reflect(-V,N);
++ N=mappedNormal(N);
++ float gap=1.;
++ if(bodyPaint==1 && abs(pos.x)>.74 && pos.y>.268 && pos.y<1.02){
++   float h=pos.y;
++   float mid=-.115-.064*max(0.,h-.48)-.095*max(0.,h-.75);
++   float front=.89-.065*abs(h-.59)-.053*max(0.,h-.84);
++   float rear=-.833-.24*(h-.28)-.72*max(h-.52,0.);
++   float seam=min(abs(pos.z-mid),min(abs(pos.z-front),abs(pos.z-rear)));
++   float footprint=clamp(fwidth(pos.z),.001,.018);
++   float overlap=1.-smoothstep(.0012,.003+footprint*.45,seam);
++   float panel=smoothstep(.75,.812,abs(pos.x))*(1.-smoothstep(.92,1.02,h));
++   gap-=.84*panel*overlap;
++   float shoulder=exp(-pow(abs(h-.842)/.046,2.));
++   float shaping=panel*smoothstep(-1.06,-.83,pos.z)*(1.-smoothstep(.73,.88,pos.z));
++   N=normalize(N+vec3(0.,(.075*shoulder-.034*exp(-pow(abs(h-.74)/.065,2.)))*shaping,0.));
++ }
++ vec3 R=reflect(-V,N);
+  float nv=max(dot(N,V),.001),nl=max(dot(N,sunDirection),0.);
+  float oc=.48+.52*smoothstep(.02,.48,pos.y);
+@@ -153,4 +173,10 @@
+  vec3 c=kd*b.rgb*ambient*oc;
+  c+=sky(R,r)*(f0*e.x+e.y)*oc;
++ if(bodyPaint==1){
++   float belt=smoothstep(-.055,.052,R.y);
++   c*=.75+.25*belt;
++   c+=sky(R,.045)*.065*oc*(.28+.72*belt);
++ }
++ if(matType==8)c*=.75+.25*vis;
+  float fcoat=.04+.96*pow(1.-nv,5.);
+  if(coat>0.){
+@@ -165,6 +191,12 @@
+   float f=(matType==2?.09:matType==9?.08:.055)+.84*pow(1.-nv,4.2);
+   c=sky(R,matType==2?.075:matType==9?.105:.055)*f+ b.rgb*.12;
+-  if(matType==2)c*=.80;
+-  if(matType==9)c*=.56;
++  if(matType==2 || matType==9){
++    // Retain broad sky reflection while exposing the darker cabin towards the horizon.
++    float horizon=smoothstep(-.07,.28,R.y);
++    c+=sky(R,.037)*(.065+.083*horizon)*vec3(.85,.96,1.);
++    c*=.64+.35*horizon;
++  }
++  if(matType==2)c*=.84;
++  if(matType==9)c*=.39;
+  }
+  if(matType==4){
+@@ -176,7 +208,13 @@
+    float grey=dot(c,vec3(.2126,.7152,.0722));
+    c=mix(c,vec3(grey),.43*(1.-nightMode))*vec3(1.055,1.035,1.);
+-   c+=vec3(.115,.12,.124)*smoothstep(.42,.91,R.y)*(.24+.76*sun)*max(N.y,0.);
+- }
+- if(matType==10)c+=sky(R,.23)*.085+vec3(.026)*oc;
++   c+=vec3(.073,.078,.082)*smoothstep(.42,.91,R.y)*(.24+.76*sun)*max(N.y,0.);
++ }
++ if(matType==10)c+=sky(R,.21)*.095+vec3(.031)*oc;
++ if(bodyPaint==1 || matType==2 || matType==9){
++   float strip=exp(-abs(R.y-.33+.08*R.z)*72.)*smoothstep(-.8,.18,R.x);
++   c+=vec3(.072,.078,.086)*strip*(1.-.78*cloudiness)*(.4+.6*sun);
++ }
++ if(matType==5)c*=.90+.10*vis;
++ if(matType==4)c+=vec3(.06,.085,.12)*pow(max(0.,dot(R,normalize(vec3(.6,.4,.7)))),15.);
+  if(matType==7)c+=sky(R,.11)*.068;
+  if(bodyPaint==1 || matType==2 || matType==9 || matType==7){
+@@ -199,13 +237,20 @@
+  }
+  if((bodyPaint==1 || matType==2 || matType==9 || matType==3) && wetness>.2){
+-   float drops=smoothstep(.78,.97,noise(pos.xz*235.+pos.y*310.));
++   // Curved beads in vehicle coordinates. Keep individual highlights stable under zoom.
++   vec2 surface=vec2(pos.x+.61*pos.z,pos.y+.53*pos.z-.32*pos.x)*vec2(105.,88.);
++   vec2 cell=floor(surface);
++   vec2 local=fract(surface)-.5+.38*(vec2(noise(cell),noise(cell+9.))-.5);
++   float bead=length(local);
++   float drops=(1.-smoothstep(.085,.18,bead))*smoothstep(.32,.68,noise(cell+31.));
++   vec3 beadNormal=normalize(R+vec3(local.x,local.y,.0)*2.1);
+    float mask=1./(1.+pixelSpan*210.);
+-   c+=sky(R,.045)*drops*.038*wetness*mask;
+- }
++   c+=sky(beadNormal,.055)*drops*.17*wetness*mask;
++ }
++ c*=gap;
+  c=mix(c,c*vec3(.80,.90,1.08),nightMode*.7);
+  c=mix(c,vec3(.16,.20,.25),fogginess*.13);
+  float a=b.a;
+- if(matType==2)a=clamp(a+.18+.43*pow(1.-nv,3.),.51,.94);
+- else if(matType==9)a=clamp(.73+.24*pow(1.-nv,3.),.73,.97);
++ if(matType==2)a=clamp(a+.33+.37*pow(1.-nv,3.),.68,.94);
++ else if(matType==9)a=clamp(.86+.12*pow(1.-nv,3.),.86,.98);
+  else if(matType==3)a=clamp(.055+.40*pow(1.-nv,3.),.055,.43);
+  outColor=vec4(tone(max(c,vec3(0.))),a);
+@@ -219,5 +264,5 @@
+ const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),sub=(a,b)=>a.map((v,i)=>v-b[i]),norm=a=>{let l=Math.hypot(...a);return a.map(v=>v/l)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ function mul(a,b){let o=[];for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
+-function persp(aspect){let f=1/Math.tan(18*Math.PI/360)*Math.min(1,aspect/1.55),n=.025,far=60;return [f/aspect,0,0,0,0,f,0,0,0,0,(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0]}
++function persp(aspect){let f=1/Math.tan((streetView()?23.8:18)*Math.PI/360)*Math.min(1,aspect/1.55),n=.025,far=60;return [f/aspect,0,0,0,0,f,0,0,0,0,(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0]}
+ function look(eye,target){let z=norm(sub(eye,target)),x=norm(cross([0,1,0],z)),y=cross(z,x);return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]}
+ function accessor(id){let a=j.accessors[id],v=j.bufferViews[a.bufferView],offset=(v.byteOffset||0)+(a.byteOffset||0),n={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type],C={5126:Float32Array,5123:Uint16Array,5125:Uint32Array,5121:Uint8Array}[a.componentType];if(v.byteStride && v.byteStride!==n*C.BYTES_PER_ELEMENT){let arr=new C(a.count*n);for(let k=0;k<a.count;k++)arr.set(new C(bin.buffer,bin.byteOffset+offset+k*v.byteStride,n),k*n);return arr}return new C(bin.buffer,bin.byteOffset+offset,a.count*n)}
+@@ -338,8 +383,9 @@
+    let p=particles[i],hail=modeCode===89||modeCode===99&&i%2===0,snow=snowy||modeCode===68&&i%2===0;
+    let y=(p.y+ts*(hail?.00026:snow?.000040:.00029)*p.z)%1;
+-   let x=((p.x+(snow?Math.sin(ts*.00065+i)*.028-ts*.000002*wind*p.z:-ts*(.000006+.000006*wind)*p.z))%1+1)%1;
+-   let alpha=edge(x,y)*(snow?.17+.38*p.z:.10+.27*p.z);
++   let x=((p.x+(snow?Math.sin(ts*.00065+i)*(.021+wind*.0017)+.008*Math.sin(ts*.0011+p.x*55)-ts*.000002*wind*p.z:-ts*(.000006+.000006*wind)*p.z))%1+1)%1;
++   let depth=p.z<.92?1-.86*Math.max(0,1-Math.pow((x-.5)*2.25,6))*Math.max(0,1-Math.pow((y-.55)*2.7,6)):1;
++   let alpha=depth*edge(x,y)*(snow?.17+.38*p.z:.10+.27*p.z);
+    if(hail){c.beginPath();c.arc(x*w,y*h,h*.0035*p.z,0,Math.PI*2);c.fillStyle="rgba(226,240,255,"+alpha+")";c.fill()}else if(snow){let radius=Math.max(.45,h*.0041*p.z*p.z);if(p.z>1.16){glow(c,x*w,y*h,radius*2.2,radius*2.2,'rgba(239,247,255,'+alpha+')',.83)}else{c.beginPath();c.arc(x*w,y*h,radius,0,Math.PI*2);c.fillStyle='rgba(236,246,255,'+alpha*.87+')';c.fill()}}
+-   else {let ex=x*w-h*(.003+.0025*wind)*p.z,ey=y*h+h*(.029+.021*weather.intensity)*p.z;let line=c.createLinearGradient(x*w,y*h,ex,ey);line.addColorStop(0,'rgba(188,220,240,0)');line.addColorStop(.58,'rgba(188,220,240,'+alpha+')');line.addColorStop(1,'rgba(210,234,255,0)');c.strokeStyle=line;c.lineWidth=Math.max(.55,w*.00135*p.z);c.beginPath();c.moveTo(x*w,y*h);c.lineTo(ex,ey);c.stroke();}
++   else {let ex=x*w-w*(.006+.000006*wind*1000)/.29*(.029+.021*weather.intensity)*p.z,ey=y*h+h*(.029+.021*weather.intensity)*p.z;let line=c.createLinearGradient(x*w,y*h,ex,ey);line.addColorStop(0,'rgba(188,220,240,0)');line.addColorStop(.58,'rgba(188,220,240,'+alpha+')');line.addColorStop(1,'rgba(210,234,255,0)');c.strokeStyle=line;c.lineWidth=Math.max(.55,w*.00135*p.z);c.beginPath();c.moveTo(x*w,y*h);c.lineTo(ex,ey);c.stroke();}
+   }
+   if(weather.wet>.5&&speed<1&&atDefaultPose()){
+@@ -371,6 +417,10 @@
+  reflection={w:rw,h:rh,tex,fbo,depth,valid};return reflection;
+ }
+-function render(){const dpr=Math.min(devicePixelRatio||1,speed>0?1.55:2),w=Math.max(1,Math.round(canvas.clientWidth*dpr)),h=Math.max(1,Math.round(canvas.clientHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+- const rad=dist*Math.cos(pitch),eye=[target[0]+rad*Math.sin(yaw),target[1]+dist*Math.sin(pitch),target[2]+rad*Math.cos(yaw)],vp=mul(persp(w/h),look(eye,target));
++function streetView(){return !weather.night && weather.kind==="clear"}
++function render(){const dpr=Math.min(Math.max(1.5,(devicePixelRatio||1)*1.12),speed>0?1.8:2.5,Math.sqrt(3600000/Math.max(1,canvas.clientWidth*canvas.clientHeight))),w=Math.max(1,Math.round(canvas.clientWidth*dpr)),h=Math.max(1,Math.round(canvas.clientHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
++ const street=streetView(),offset=street?Math.max(0,1-Math.abs(yaw-.76)/.72):0;
++ const actualYaw=yaw-.07*offset,actualPitch=pitch-.107*offset*Math.max(0,1-Math.abs(pitch-.19)/.25),range=dist*(street?.76875:1);
++ target[1]=street?.71:.65;
++ const rad=range*Math.cos(actualPitch),eye=[target[0]+rad*Math.sin(actualYaw),target[1]+range*Math.sin(actualPitch),target[2]+rad*Math.cos(actualYaw)],vp=mul(persp(w/h),look(eye,target));
+  const forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward);
+  gl.uniform3fv(U.skyForward,forward);gl.uniform3fv(U.skyRight,right);gl.uniform3fv(U.skyUp,up);
+--- a/app/src/main/java/ru/logancontrol/pro/WakeSofia.java
++++ b/app/src/main/java/ru/logancontrol/pro/WakeSofia.java
+@@ -1,47 +1,102 @@
+ package ru.logancontrol.pro;
++
+ import android.Manifest;
+-import android.content.Intent;
+ import android.content.pm.PackageManager;
++import android.media.*;
++import android.media.audiofx.NoiseSuppressor;
+ import android.os.*;
+-import android.speech.*;
+ import android.widget.Toast;
+-import java.util.*;
++import java.io.*;
++import java.util.concurrent.*;
++import org.json.JSONObject;
++import org.vosk.Model;
++import org.vosk.Recognizer;
+ 
+ final class WakeSofia {
+-    final MainActivity host; final SofiaExtras extras; final Handler h=new Handler(Looper.getMainLooper());
+-    SpeechRecognizer recognizer; boolean running,closed,commandPending;long pendingUntil;int generation;
+-    final Runnable retry=()->start();
+-    WakeSofia(MainActivity a,SofiaExtras e){host=a;extras=e;}
+-    boolean enabled(){return host.getPreferences(0).getBoolean("wakeSofia",false);}
+-    void setEnabled(boolean enabled){host.getPreferences(0).edit().putBoolean("wakeSofia",enabled).apply();if(!enabled){pause();return;}if(host.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){host.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},44);return;}resume();}
+-    void permissionResult(){if(host.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)resume();else setEnabled(false);}
+-    void resume(){if(!enabled()||closed||!host.isForegroundNow())return;running=true;h.removeCallbacks(retry);h.postDelayed(retry,800);}
+-    void pause(){generation++;running=false;commandPending=false;h.removeCallbacks(retry);if(recognizer!=null){recognizer.destroy();recognizer=null;}}
+-    void close(){closed=true;pause();}
+-    void again(long delay){if(running&&!closed){h.removeCallbacks(retry);h.postDelayed(retry,delay);}}
+-    void start(){
+-        if(!running||closed||!host.isForegroundNow())return;
+-        if(Build.VERSION.SDK_INT<31||!SpeechRecognizer.isOnDeviceRecognitionAvailable(host)){setEnabled(false);Toast.makeText(host,"Локальное распознавание недоступно. Используй кнопку София.",Toast.LENGTH_LONG).show();return;}
+-        if(host.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pause();return;}
+-        if(extras.tts!=null&&extras.tts.isSpeaking()){again(750);return;}
+-        final int ticket=++generation;if(recognizer!=null){recognizer.destroy();recognizer=null;}
+-        try{
+-            recognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(host);
+-            recognizer.setRecognitionListener(new RecognitionListener(){
+-                public void onReadyForSpeech(Bundle p){}public void onBeginningOfSpeech(){}public void onRmsChanged(float v){}public void onBufferReceived(byte[] b){}public void onEndOfSpeech(){}public void onPartialResults(Bundle b){}public void onEvent(int e,Bundle b){}
+-                public void onError(int error){if(ticket!=generation||!running)return;if(SystemClock.elapsedRealtime()>pendingUntil)commandPending=false;if(error==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS||error==12||error==13){setEnabled(false);Toast.makeText(host,"Русская офлайн-речь недоступна. Используй кнопку.",Toast.LENGTH_LONG).show();return;}again(1200);}
+-                public void onResults(Bundle b){
+-                    if(!running||ticket!=generation)return;
+-                    boolean follow=commandPending&&SystemClock.elapsedRealtime()<pendingUntil;commandPending=false;
+-                    String heard=VoiceIntent.choose(b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION),!follow);
+-                    if(heard!=null){
+-                      if(VoiceIntent.strip(heard).isEmpty()){commandPending=true;pendingUntil=SystemClock.elapsedRealtime()+12000;extras.say("Слушаю.");}
+-                      else extras.command(heard);
+-                    }
+-                    again(750);
+-                }
+-            });
+-            Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ru-RU");i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);recognizer.startListening(i);
+-        }catch(RuntimeException e){setEnabled(false);}
+-    }
++ final MainActivity host;
++ final SofiaExtras extras;
++ final Handler ui=new Handler(Looper.getMainLooper());
++ final ExecutorService worker=Executors.newSingleThreadExecutor();
++ volatile int generation;
++ boolean running,closed;
++ long pendingUntil;
++ Model model;
++ WakeSofia(MainActivity a,SofiaExtras e){host=a;extras=e;}
++ boolean enabled(){return host.getPreferences(0).getBoolean("wakeSofia",false);}
++ boolean granted(){return host.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;}
++ void setEnabled(boolean on){
++   host.getPreferences(0).edit().putBoolean("wakeSofia",on).apply();
++   if(!on){pause();return;}
++   if(!granted()){host.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},44);return;}
++   resume();
++ }
++ void permissionResult(){if(granted())resume();else setEnabled(false);}
++ void resume(){
++   if(closed||running||!enabled()||!host.isForegroundNow())return;
++   if(!granted()){setEnabled(false);return;}
++   running=true;
++   int ticket=++generation;
++   host.micStatus("Загрузка");
++   worker.execute(()->listen(ticket));
++ }
++ void pause(){generation++;running=false;pendingUntil=0;host.micStatus("София");}
++ void close(){closed=true;pause();worker.execute(()->{if(model!=null)model.close();});worker.shutdown();}
++ void copy(String asset,File dest)throws IOException{
++   String[] children=host.getAssets().list(asset);
++   if(children!=null&&children.length>0){
++     if(!dest.isDirectory()&&!dest.mkdirs())throw new IOException();
++     for(String child:children)copy(asset+"/"+child,new File(dest,child));
++   }else try(InputStream in=host.getAssets().open(asset);OutputStream out=new FileOutputStream(dest)){
++     byte[] buf=new byte[65536];int n;while((n=in.read(buf))>0)out.write(buf,0,n);
++   }
++ }
++ void listen(int ticket){
++   AudioRecord mic=null; NoiseSuppressor ns=null;
++   try{
++     if(model==null){
++       File root=new File(host.getNoBackupFilesDir(),"ru022"),marker=new File(root,"complete");
++       if(!marker.exists()){copy("ru022",root);marker.createNewFile();}
++       model=new Model(root.getAbsolutePath());
++     }
++     if(ticket!=generation)return;
++     int min=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
++     mic=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min*2,32000));
++     try{if(NoiseSuppressor.isAvailable()){ns=NoiseSuppressor.create(mic.getAudioSessionId());if(ns!=null)ns.setEnabled(true);}}catch(RuntimeException ignored){}
++     try(Recognizer rec=new Recognizer(model,16000f)){
++       if(ticket!=generation)return;
++       mic.startRecording();
++       if(mic.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IOException();
++       short[] block=new short[1600];boolean muted=false;long quietUntil=0;
++       ui.post(()->{if(ticket==generation)host.micStatus("● София");});
++       while(ticket==generation){
++         int n=mic.read(block,0,block.length);
++         if(n<=0)throw new IOException();
++         long now=SystemClock.elapsedRealtime();
++         if(extras.tts!=null&&extras.tts.isSpeaking())quietUntil=now+350;
++         if(now<quietUntil){if(!muted)rec.reset();muted=true;continue;}
++         muted=false;
++         if(rec.acceptWaveForm(block,n)){
++           String heard=new JSONObject(rec.getResult()).optString("text","").trim();
++           if(!heard.isEmpty())ui.post(()->receive(ticket,heard));
++         }
++       }
++     }
++   }catch(Exception|LinkageError failure){
++     ui.post(()->{if(ticket==generation){pause();host.micStatus("Ошибка");Toast.makeText(host,"София не запустилась. Проверь микрофон и свободное место. Выключи и включи вызов по имени.",Toast.LENGTH_LONG).show();}});
++   }finally{
++     if(ns!=null)ns.release();
++     if(mic!=null){try{mic.stop();}catch(RuntimeException ignored){}mic.release();}
++   }
++ }
++ void receive(int ticket,String heard){
++   if(ticket!=generation||!host.isForegroundNow())return;
++   long now=SystemClock.elapsedRealtime();
++   if(!VoiceIntent.wake(heard)&&now>=pendingUntil)return;
++   if(VoiceIntent.strip(heard).isEmpty()){
++     pendingUntil=now+12000;host.micStatus("Слушаю");
++     ui.postDelayed(()->{if(ticket==generation&&SystemClock.elapsedRealtime()>=pendingUntil)host.micStatus("● София");},12000);
++     return;
++   }
++   pendingUntil=0;host.micStatus("● София");extras.command(heard);
++ }
+ }
+--- a/app/src/main/java/ru/logancontrol/pro/VoiceIntent.java
++++ b/app/src/main/java/ru/logancontrol/pro/VoiceIntent.java
+@@ -3,5 +3,5 @@
+ final class VoiceIntent {
+  static String clean(String s){return s==null?"":s.toLowerCase(Locale.ROOT).replace('ё','е').replaceAll("[,!?…:;]+"," ").replaceAll("\\s+"," ").trim().replaceFirst("[.]+$","");}
+- static String strip(String s){return clean(s).replaceFirst("^(?:(?:эй|привет|слушай|окей) )?(?:софия|софья|соня|софа|софичка)(?: |$)","").trim();}
++ static String strip(String s){return clean(s).replaceFirst("^(?:(?:эй|привет|слушай|окей|ну|так|а) )?(?:софия|софья|соня|софа|софичка|софочка|софию|софий|софия я)(?: |$)","").trim();}
+  static boolean wake(String s){return !strip(s).equals(clean(s));}
+  static String action(String raw){
+@@ -10,5 +10,14 @@
+   if(s.matches(".*\\b(не|отмена|отмени|отставить)\\b.*"))return "cancel";
+   if(s.matches(".*(маршрут до |маршрут в |поехали в |поехали до |навигатор до |отвези меня в |довези до ).+"))return "route";
+-  if(s.matches(".*(следующ|предыдущ|прошлую песню).*"))return s.contains("следующ")?"next":"prev";
++  if(s.matches("(?:включи |поставь |дай |давай |переключи (?:на )?)?(следующ[а-я]+|предыдущ[а-я]+|прошл[а-я]+)(?: (?:песн[а-я]+|трек|композици[а-я]+|музык[а-я]+))?"))return s.contains("следующ")?"next":"prev";
++  if(s.matches("(?:сделай |музыку |звук )?(потише|потише музыку|потише звук|убавь|убавь музыку|приглуши музыку)"))return "quieter";
++  if(s.matches("(?:сделай |музыку |звук )?(погромче|погромче музыку|прибавь|прибавь музыку|добавь громкости)"))return "louder";
++  if(s.matches("переключи(?: музыку)? (назад|на предыдущую)|назад трек|верни трек|песню назад"))return "prev";
++  if(s.matches("переключай|переключи ка|переключи мне музыку|переключи мне песню|давай другую|листай дальше|пропуск|переключи песенку"))return "next";
++  if(s.matches("сними (с )?паузы|продолжи воспроизведение|возобнови воспроизведение"))return "play";
++  if(s.matches(".*(машин[ау]|автомобиль|логан) (с боку|боком).*"))return "side";
++  if(s.contains("автомобиль сзади"))return "rear";
++  if(s.contains("автомобиль сбоку"))return "side";
++  if(s.contains("автомобиль спереди"))return "front";
+   if(s.matches(".*(найди|поищи|включи) (песн[юи]|трек) .+"))return "search";
+   if(s.contains("погод")||s.contains("улиц")||s.contains("за бортом")||s.contains("ветер")||s.contains("градусов на дворе"))return s.matches(".*(обнов|загруз|провер|запрос).*")?"refresh":"weather";
+@@ -36,6 +45,6 @@
+   if(s.contains("громче")||s.contains("прибавь звук")||s.contains("увеличь громкость"))return "louder";
+   if(s.contains("тише")||s.contains("убавь звук")||s.contains("уменьши громкость"))return "quieter";
+-  if(s.equals("дальше")||s.equals("переключи")||s.matches(".*(следующ|пропусти|переключи музыку|переключи песню|переключи трек|поменяй трек|поменяй песню|смени музыку|музыку вперед|другую песню|другой трек|смени трек|дальше трек).*"))return "next";
+-  if(s.contains("предыдущ")||s.contains("прошлую песню")||s.contains("трек назад")||s.contains("музыку назад")||s.contains("верни песню"))return "prev";
++  if(s.equals("дальше")||s.equals("переключи")||s.matches(".*(пропусти|переключи музыку|переключи песню|переключи трек|поменяй трек|поменяй песню|смени музыку|музыку вперед|другую песню|другой трек|смени трек|дальше трек).*"))return "next";
++  if(s.contains("прошлую песню")||s.contains("трек назад")||s.contains("музыку назад")||s.contains("верни песню"))return "prev";
+   if(s.equals("стоп")||s.matches(".*(пауз|останови музыку|выключи музыку|стоп музыка|останови трек).*"))return "pause";
+   if(s.matches(".*(продолж|включи музыку|запусти музыку|возобнови|играй музыку|включи яндекс музыку).*"))return "play";
+@@ -48,5 +57,5 @@
+   if(list==null)return null;
+   String first=null;
+-  for(String raw:list){if(clean(raw).isEmpty()||(requireWake&&!wake(raw)))continue;if(first==null)first=raw;
++  for(String raw:list){if(clean(raw).isEmpty()||(requireWake&&!wake(raw)))continue;if(first==null){first=raw;if(action(raw).equals("cancel"))return raw;}
+    if(!action(raw).isEmpty())return raw;}
+   return first;
+--- a/app/src/main/java/ru/logancontrol/pro/MainActivity.java
++++ b/app/src/main/java/ru/logancontrol/pro/MainActivity.java
+@@ -80,5 +80,5 @@
+         status=new TextView(this);status.setTextColor(MUTED);status.setText("Не подключено");status.setTextSize(13);status.setPadding(dp(6),0,dp(9),0);bar.addView(status);
+         Button connect=new Button(this);connect.setText("Bluetooth");connect.setAllCaps(false);connect.setTextColor(WHITE);connect.setBackgroundTintList(ColorStateList.valueOf(0xff183448));connect.setOnClickListener(v->chooseAdapter());bar.addView(connect,new LinearLayout.LayoutParams(dp(120),dp(42)));
+-        Button sofia=new Button(this);sofia.setText("София");sofia.setAllCaps(false);sofia.setTextColor(WHITE);sofia.setBackgroundTintList(ColorStateList.valueOf(0xff183448));sofia.setOnClickListener(v->{if(wake!=null)wake.pause();extras.listen();});bar.addView(sofia,new LinearLayout.LayoutParams(dp(96),dp(42)));
++        Button sofia=new Button(this);micButton=sofia;sofia.setText("София");sofia.setAllCaps(false);sofia.setTextColor(WHITE);sofia.setBackgroundTintList(ColorStateList.valueOf(0xff183448));sofia.setOnClickListener(v->{if(wake!=null)wake.pause();extras.listen();});bar.addView(sofia,new LinearLayout.LayoutParams(dp(96),dp(42)));
+         root.addView(bar,new LinearLayout.LayoutParams(-1,-2));
+         content=new FrameLayout(this);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
+@@ -132,5 +132,5 @@
+             if(page==5){
+                 panel.addView(label("София",22,WHITE));
+-                LinearLayout speakButtons=new LinearLayout(this);addButton(speakButtons,"Сказать команду",v->{if(wake!=null)wake.pause();extras.listen();});addButton(speakButtons,"Проверить голос",v->extras.say("Миша, София на связи."));panel.addView(speakButtons);CheckBox wakeSwitch=new CheckBox(this);wakeSwitch.setTextColor(WHITE);wakeSwitch.setText("Вызов по слову София (локальное распознавание, при открытом приложении)");wakeSwitch.setChecked(wake.enabled());wakeSwitch.setOnCheckedChangeListener((b,on)->wake.setEnabled(on));panel.addView(wakeSwitch);
++                LinearLayout speakButtons=new LinearLayout(this);addButton(speakButtons,"Сказать команду",v->{if(wake!=null)wake.pause();extras.listen();});addButton(speakButtons,"Проверить голос",v->extras.say("Миша, София на связи."));panel.addView(speakButtons);CheckBox wakeSwitch=new CheckBox(this);wakeSwitch.setTextColor(WHITE);wakeSwitch.setText("Тихий вызов «София» • офлайн, пока приложение открыто. Дождись ● и произнеси имя вместе с командой.");wakeSwitch.setChecked(wake.enabled());wakeSwitch.setOnCheckedChangeListener((b,on)->wake.setEnabled(on));panel.addView(wakeSwitch);
+                 panel.addView(label("Скажи «София, обнови погоду», «Соня, покажи машину сбоку», «Софья, открой графики». После нажатия кнопки имя не требуется. Ещё команды: скорость, обороты, температура двигателя, погода, передача, режим вождения, где я, маршрут до…, следующий трек, пауза, громче, тише, найди песню, приборы.",15,MUTED));
+                 CheckBox local=new CheckBox(this);local.setTextColor(WHITE);local.setText("Кнопка Софии • предпочитать офлайн-распознавание. При отключении служба Android может передавать речь в сеть.");local.setChecked(getPreferences(0).getBoolean("offlineButton",true));local.setOnCheckedChangeListener((b,on)->getPreferences(0).edit().putBoolean("offlineButton",on).apply());panel.addView(local);
+@@ -360,4 +360,6 @@
+     boolean isForegroundNow(){return foreground;}
+     private String pendingView;
++    private Button micButton;
++    void micStatus(String s){if(micButton!=null){micButton.setTextSize(13);micButton.setText(s);}}
+     void resumeVoice(){if(wake!=null)wake.resume();}
+     void voiceWeather(){
