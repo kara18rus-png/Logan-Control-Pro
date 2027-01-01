@@ -3,7 +3,7 @@ on:
   push:
     branches: [build-alpha16-sofia]
     paths:
-      - 'build/alpha16/**'
+      - 'visual16/**'
       - '.github/workflows/LoganControlPro-alpha16-build.yml'
   workflow_dispatch:
 permissions:
@@ -29,7 +29,18 @@ jobs:
           cat build/alpha15/part-* > /tmp/LoganControlPro-Alpha16-final-source.zip
           echo '2f03cdd29ddcac550911b3061a37f4a3f49a4981e32bff560c300c1d51e78497  /tmp/LoganControlPro-Alpha16-final-source.zip' | sha256sum --check
           unzip -q /tmp/LoganControlPro-Alpha16-final-source.zip -d android-source-v2
-          patch -d android-source-v2 -p1 < build/alpha16/update.patch
+          patch -d android-source-v2 -p1 < visual16/scene.patch
+          python3 - android-source-v2 visual16/day.b64 <<'PY'
+          from pathlib import Path
+          import base64,sys,re
+          asset=Path(sys.argv[1])/'app/src/main/assets/logan3d.html'
+          h=asset.read_text()
+          data=Path(sys.argv[2]).read_text().strip()
+          assert base64.b64decode(data,validate=True)[8:12]==b'WEBP'
+          for rule in ['(<script id="still-clear"[^>]*>).*?(?=</script>)','(<img id="fallback"[^>]*src="data:image/webp;base64,)[^"]+']:
+           h,n=re.subn(rule,lambda x:x[1]+data,h,flags=re.S);assert n==1
+          asset.write_text(h)
+          PY
           grep -F "versionName '2.0-alpha16-sofia'" android-source-v2/app/build.gradle
 
           grep -F "applicationId 'ru.logancontrol.pro.v2.alpha16'" android-source-v2/app/build.gradle
