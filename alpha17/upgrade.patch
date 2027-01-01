@@ -26,7 +26,13 @@
    if(!"Соня, пауза".equals(VoiceIntent.choose(Arrays.asList("соня па уж","Соня, пауза"),true)))throw new AssertionError();
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
-@@ -14,5 +14,5 @@
+@@ -2,4 +2,5 @@
+     <uses-permission android:name="android.permission.INTERNET"/>
+     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
++    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+@@ -14,5 +15,5 @@
          <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
      </queries>
 -    <application android:label="Logan Control Pro Alpha 16" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
@@ -191,9 +197,10 @@
 +          case "next":case "prev":case "pause":case "play":case "title":case "restart":case "like":case "unlike":media(action);return;
            case "wave":openMusic();say("Выбери Мою волну в Яндекс Музыке.");return;
            case "music":openMusic();return;
-@@ -181,13 +180,71 @@
+@@ -181,13 +180,72 @@
          try{host.startActivity(i);}catch(ActivityNotFoundException e){say("Поиск по голосовой команде не поддерживается приложением. Открываю Яндекс Музыку.");openMusic();}
      }
+-    void media(String action){try{sendMedia(action);}catch(RuntimeException e){say("Нет связи с Яндекс Музыкой. Проверь доступ к уведомлениям.");}}
 +    private int beforeMute=50;
 +    private void changeVolume(String action){
 +        AudioManager audio=host.getSystemService(AudioManager.class);
@@ -213,16 +220,17 @@
 +            host.voiceFeedback("Громкость "+actual+"%");if(actual>0)say("Громкость "+actual+" процентов.");
 +        }catch(RuntimeException failure){say("Не удалось изменить громкость.");}
 +    }
-     void media(String action){try{sendMedia(action);}catch(RuntimeException e){say("Нет связи с Яндекс Музыкой. Проверь доступ к уведомлениям.");}}
++    private int mediaRequest;
++    void media(String action){mediaRequest++;try{sendMedia(action);}catch(RuntimeException e){say("Нет связи с Яндекс Музыкой. Проверь доступ к уведомлениям.");}}
 +    private String track(MediaController c){
 +        MediaMetadata m=c.getMetadata();if(m==null)return "";
 +        String id=m.getString(MediaMetadata.METADATA_KEY_MEDIA_ID);
 +        return (id==null?"":id)+"|"+m.getString(MediaMetadata.METADATA_KEY_TITLE)+"|"+m.getString(MediaMetadata.METADATA_KEY_ARTIST);
 +    }
 +    private void sent(String action){host.voiceFeedback(action);}
-+    private void verifyMedia(MediaController c,String action,String before,long queueId,int attempt){
++    private void verifyMedia(MediaController c,String action,String before,long queueId,int attempt,int ticket){
 +        new Handler(Looper.getMainLooper()).postDelayed(()->{
-+            if(closed||!host.isForegroundNow())return;
++            if(closed||!host.isForegroundNow()||ticket!=mediaRequest)return;
 +            try{
 +                PlaybackState st=c.getPlaybackState();int state=st==null?PlaybackState.STATE_NONE:st.getState();
 +                boolean ok=false;
@@ -231,7 +239,7 @@
 +                else if(action.equals("restart"))ok=st!=null&&st.getPosition()<2200;
 +                else if(action.equals("next")||action.equals("prev"))ok=(!track(c).isEmpty()&&!track(c).equals(before))||(st!=null&&st.getActiveQueueItemId()!=queueId);
 +                if(ok){host.voiceFeedback(action.equals("play")?"Музыка играет":action.equals("pause")?"Пауза":action.equals("restart")?"Трек с начала":"Трек переключён");return;}
-+                if(attempt<4){verifyMedia(c,action,before,queueId,attempt+1);return;}
++                if(attempt<4){verifyMedia(c,action,before,queueId,attempt+1,ticket);return;}
 +                host.voiceFeedback("Команда отправлена. Подтверждение от Яндекс Музыки не получено.");
 +            }catch(RuntimeException ignored){host.voiceFeedback("Не удалось проверить результат команды.");}
 +        },550);
@@ -266,7 +274,7 @@
 +        long queueId=st==null?-1:st.getActiveQueueItemId();String before=track(c);
          MediaController.TransportControls tc=c.getTransportControls();
          switch(action){
-@@ -196,13 +253,15 @@
+@@ -196,13 +254,15 @@
              case "next":needed=PlaybackState.ACTION_SKIP_TO_NEXT;break;
              case "prev":needed=PlaybackState.ACTION_SKIP_TO_PREVIOUS;break;
 -        }
@@ -284,7 +292,7 @@
 -        switch(action){case "play":tc.play();break;case "pause":tc.pause();break;case "next":tc.skipToNext();break;case "prev":tc.skipToPrevious();break;}
 +            if(!ok){say("Яндекс Музыка не приняла команду.");return;}
 +        }else switch(action){case "play":tc.play();break;case "pause":tc.pause();break;case "next":tc.skipToNext();break;case "prev":tc.skipToPrevious();break;case "restart":tc.seekTo(0);break;}
-+        sent("Команда отправлена в Яндекс Музыку…");verifyMedia(c,action,before,queueId,0);
++        sent("Команда отправлена в Яндекс Музыку…");verifyMedia(c,action,before,queueId,0,mediaRequest);
      }
      void musicPermission(){
 --- a/app/src/main/java/ru/logancontrol/pro/WakeSofia.java
