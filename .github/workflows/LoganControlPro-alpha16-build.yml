@@ -65,7 +65,11 @@ jobs:
           echo "Vosk API, vosk-model-small-ru-0.22 (Alpha Cephei), JNA — Apache License 2.0" > "$assets/NOTICE.txt"
       - name: Build and verify signed APK
         run: |
-          gradle -p android-source-v2 :app:assembleDebug --no-daemon --stacktrace
+          sed -i "s@google(); mavenCentral()@google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral()@g" android-source-v2/settings.gradle
+          gradle -p android-source-v2 :app:assembleDebug --no-daemon --stacktrace || {
+            sleep 12
+            gradle -p android-source-v2 :app:assembleDebug --no-daemon --stacktrace
+          }
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           APK=android-source-v2/app/build/outputs/apk/debug/app-debug.apk
           "$SDK/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
