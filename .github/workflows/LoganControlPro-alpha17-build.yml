@@ -1,0 +1,97 @@
+name: Build Logan Control Pro Alpha 17
+on:
+  push:
+    branches: [build-alpha17-commands]
+    paths:
+      - 'alpha17/**'
+      - '.github/workflows/LoganControlPro-alpha17-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Extract and validate source archive
+        run: |
+          cat build/alpha15/part-* > /tmp/LoganControlPro-Alpha17-final-source.zip
+          echo '2f03cdd29ddcac550911b3061a37f4a3f49a4981e32bff560c300c1d51e78497  /tmp/LoganControlPro-Alpha17-final-source.zip' | sha256sum --check
+          unzip -q /tmp/LoganControlPro-Alpha17-final-source.zip -d android-source-v2
+          patch -d android-source-v2 -p1 < street16/scene.patch
+          python3 - android-source-v2 street16/day.b64 <<'PY'
+          from pathlib import Path
+          import base64,sys,re
+          asset=Path(sys.argv[1])/'app/src/main/assets/logan3d.html'
+          h=asset.read_text()
+          data=Path(sys.argv[2]).read_text().strip()
+          assert base64.b64decode(data,validate=True)[8:12]==b'WEBP'
+          for rule in ['(<script id="still-clear"[^>]*>).*?(?=</script>)','(<img id="fallback"[^>]*src="data:image/webp;base64,)[^"]+']:
+           h,n=re.subn(rule,lambda x:x[1]+data,h,flags=re.S);assert n==1
+          asset.write_text(h)
+          PY
+          patch -d android-source-v2 -p1 < alpha17/upgrade.patch
+          grep -F "versionName '2.0-alpha17-voice'" android-source-v2/app/build.gradle
+
+          grep -F "applicationId 'ru.logancontrol.pro.v2.alpha17'" android-source-v2/app/build.gradle
+      - name: Test decoder, driving estimates, and visual assets
+        run: |
+          cd android-source-v2
+          mkdir -p /tmp/logan-test
+          javac -d /tmp/logan-test app/src/main/java/ru/logancontrol/pro/Obd.java app/src/main/java/ru/logancontrol/pro/DriveEstimate.java tests/ObdTest.java tests/DriveEstimateTest.java
+          java -cp /tmp/logan-test ru.logancontrol.pro.ObdTest
+          java -cp /tmp/logan-test ru.logancontrol.pro.DriveEstimateTest
+          javac -encoding UTF-8 -d /tmp/logan-test app/src/main/java/ru/logancontrol/pro/VoiceIntent.java app/src/main/java/ru/logancontrol/pro/WeatherKind.java tests/VoiceWeatherTest.java
+          java -cp /tmp/logan-test ru.logancontrol.pro.VoiceWeatherTest
+          node tests/verify_visual_assets.js
+      - name: Bundle verified speech model
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=android-source-v2/app/src/main/assets
+          if gh api repos/${{ github.repository }}/actions/artifacts/18417366387/zip > /tmp/previous.zip && echo "18b3fa012c6ec89b9cec96ea3077916b0b5992f856c6c92df08275f5a25f1301  /tmp/previous.zip" | sha256sum --check && unzip -p /tmp/previous.zip LoganControlPro-Alpha16.apk > /tmp/previous.apk; then
+            unzip -q /tmp/previous.apk 'assets/ru022/*' 'assets/LICENSE-Apache-2.0.txt' 'assets/NOTICE.txt' -d android-source-v2/app/src/main
+          else
+            curl -fsSL --retry 3 --connect-timeout 20 --max-time 240 https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip -o /tmp/ru.zip
+            unzip -q /tmp/ru.zip -d /tmp/
+            mv /tmp/vosk-model-small-ru-0.22 "$assets/ru022"
+            curl -fsSL --retry 3 https://www.apache.org/licenses/LICENSE-2.0.txt -o "$assets/LICENSE-Apache-2.0.txt"
+            echo "Vosk API, vosk-model-small-ru-0.22 (Alpha Cephei), JNA — Apache License 2.0" > "$assets/NOTICE.txt"
+          fi
+          test -s "$assets/ru022/am/final.mdl"
+          test -s "$assets/ru022/graph/HCLr.fst"
+      - name: Build and verify signed APK
+        run: |
+          sed -i "s@google(); mavenCentral()@google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral()@g" android-source-v2/settings.gradle
+          gradle -p android-source-v2 :app:assembleDebug --no-daemon --stacktrace || {
+            sleep 12
+            gradle -p android-source-v2 :app:assembleDebug --no-daemon --stacktrace
+          }
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APK=android-source-v2/app/build/outputs/apk/debug/app-debug.apk
+          "$SDK/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$SDK/build-tools/35.0.0/aapt2" dump badging "$APK" > /tmp/logan-apk.txt
+          grep -F "package: name='ru.logancontrol.pro.v2.alpha17'" /tmp/logan-apk.txt
+          grep -F "versionName='2.0-alpha17-voice'" /tmp/logan-apk.txt
+          python3 -c "import zipfile,pathlib; z=zipfile.ZipFile('$APK'); assert z.testzip() is None; assert 'assets/ru022/am/final.mdl' in z.namelist() and 'lib/arm64-v8a/libvosk.so' in z.namelist(); assert z.read('assets/logan3d.html')==pathlib.Path('android-source-v2/app/src/main/assets/logan3d.html').read_bytes(); print('Exact Alpha 22 visual asset verified in APK')"
+          mkdir -p out
+          cp "$APK" out/LoganControlPro-Alpha17.apk
+          sha256sum out/LoganControlPro-Alpha17.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LoganControlPro-Alpha17-APK
+          path: out/LoganControlPro-Alpha17.apk
+          if-no-files-found: error
+          retention-days: 30
