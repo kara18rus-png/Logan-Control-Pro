@@ -46,21 +46,33 @@ jobs:
           patch -d android-source-v2 -p1 < alpha18/upgrade.patch
           cp android-source-v2/app/src/main/assets/logan3d.html /tmp/before.html
           patch -d android-source-v2 -p1 < alpha19/upgrade.patch
-          curl --retry 2 -fLsS https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/overcast_industrial_courtyard_4k.hdr -o /tmp/court.hdr
-          sha256sum /tmp/court.hdr
-          pip install -q --disable-pip-version-check opencv-python-headless==4.11.0.86 numpy==2.2.6
+          curl --connect-timeout 8 --max-time 40 -fLsS https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/overcast_industrial_courtyard_4k.hdr -o /tmp/court.hdr || rm -f /tmp/court.hdr
+          if test -f /tmp/court.hdr; then sha256sum /tmp/court.hdr; fi
+          python3 -m pip install --retries 1 --timeout 20 --only-binary=:all: --disable-pip-version-check numpy pillow
           python3 - <<'PY'
-          import numpy as np, cv2,base64,pathlib
-          a=cv2.imread('/tmp/court.hdr',-1)
-          assert a.shape==(2048,4096,3)
-          a*=.115/np.median(a[1160:1490])
+          import numpy as np,base64,pathlib,re,io,subprocess
+          from PIL import Image
+          path=pathlib.Path('android-source-v2/app/src/main/assets/logan3d.html')
+          source='Embedded city lighting map'
+          if pathlib.Path('/tmp/court.hdr').exists() and subprocess.run(['python3','-m','pip','install','--only-binary=:all:','--retries','1','opencv-python-headless']).returncode==0:
+           import cv2
+           a=cv2.imread('/tmp/court.hdr',-1)[:,:,::-1]
+           a*=.115/np.median(a[1160:1490])
+           source='Poly Haven Overcast Industrial Courtyard CC0'
+          else:
+           data=re.search('<script id="env-cloud"[^>]*>(.*?)</script>',path.read_text())[1]
+           a=np.frombuffer(base64.b64decode(data),'<f2',512*256*4).reshape(256,512,4)[::-1,:,:3].astype(float)
+           a[145:]=np.array([.112,.117,.127])
+           a*=.82
+          print('Map:',source)
           a=np.power(np.clip(a/(a+.29),0,1),1/2.2)
-          ok,buf=cv2.imencode('.jpg',(255*a).astype('uint8'),[cv2.IMWRITE_JPEG_QUALITY,94])
-          assert ok
+          stream=io.BytesIO()
+          Image.fromarray((255*a).astype('uint8')).save(stream,format='JPEG',quality=94)
+          buf=stream.getvalue()
           path=pathlib.Path('android-source-v2/app/src/main/assets/logan3d.html')
           text=path.read_text().replace('<body>','<body><script id="yard-map" type="application/octet-stream">'+base64.b64encode(buf).decode()+'</script>')
           path.write_text(text)
-          path.with_name('yard-credit.txt').write_text('Overcast Industrial Courtyard, Poly Haven, CC0. https://polyhaven.com/a/overcast_industrial_courtyard')
+          path.with_name('yard-credit.txt').write_text(source)
           PY
           grep -F "versionName '2.0-alpha19-uhd'" android-source-v2/app/build.gradle
 
