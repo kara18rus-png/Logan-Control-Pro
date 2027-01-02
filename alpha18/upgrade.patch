@@ -70,20 +70,29 @@
 @@ -183,3 +195,5 @@
     float belt=smoothstep(-.055,.052,R.y);
 -   c*=.81+.19*belt;
-+   c*=.88+.12*belt;
++   c*=.79+.21*belt;
 +   c+=studio*(.055+.135*pow(1.-nv,3.))*oc;
-+   c+=vec3(.009,.011,.014)*smoothstep(.16,.88,pos.y)*oc;
++   c+=vec3(.005,.006,.008)*smoothstep(.16,.88,pos.y)*oc;
     c+=sky(R,.045)*.046*oc*(.28+.72*belt);
-@@ -203,3 +217,3 @@
+@@ -203,6 +217,6 @@
      c+=sky(R,.037)*(.065+.083*horizon)*vec3(.85,.96,1.);
 -    c*=.64+.35*horizon;
 +    c*=.64+.35*horizon;c+=studio*f*.67;
    }
+   if(matType==2)c*=.84;
+-  if(matType==9)c*=.39;
++  if(matType==9)c*=.46;
+  }
 @@ -269,2 +283,4 @@
   }
 + if(matType==10||matType==7)c+=studio*.29*oc;
 + if(matType==3||matType==4)c+=studio*.16;
   c*=gap;
+@@ -274,3 +290,3 @@
+  float a=b.a;
+- if(matType==2)a=clamp(a+.33+.37*pow(1.-nv,3.),.68,.94);
++ if(matType==2)a=clamp(a+.39+.29*pow(1.-nv,3.),.74,.94);
+  else if(matType==9)a=clamp(.86+.12*pow(1.-nv,3.),.86,.98);
 @@ -306,3 +322,4 @@
  const white=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,white);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
 -const textures=await Promise.all(j.images.map(async img=>{let v=j.bufferViews[img.bufferView],bm=await createImageBitmap(new Blob([bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength)],{type:img.mimeType}),{colorSpaceConversion:'none'});let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bm);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);bm.close();return t}));
@@ -110,6 +119,17 @@
 + const dpr=Math.min(mobile?Math.min(native*1.1,2):Math.max(2,native*1.45),Math.sqrt((mobile?2457600:8294400)/(cw*ch)),Math.min(limit,3840)/cw,Math.min(limit,2160)/ch);
 + const w=Math.max(1,Math.round(cw*dpr)),h=Math.max(1,Math.round(ch*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   const street=streetView(),offset=street?Math.max(0,1-Math.abs(yaw-.76)/.72):0;
+@@ -458,3 +480,9 @@
+ 
+- function vehicle(e){gl.disable(gl.BLEND);gl.depthMask(true);opaque.forEach(draw);gl.enable(gl.BLEND);gl.depthMask(false);transparent.sort((a,b)=>Math.hypot(...sub(e,b.center))-Math.hypot(...sub(e,a.center))).forEach(draw);gl.depthMask(true)}
++ function vehicle(e){gl.disable(gl.BLEND);gl.depthMask(true);opaque.forEach(draw);gl.enable(gl.BLEND);gl.depthMask(false);// Draw far cabin glazing first, even when both sides share one mesh.
++ const glass=transparent.filter(d=>[2,9].includes(classify(d.mat)));
++ const flipped=e!==eye;
++ gl.enable(gl.CULL_FACE);gl.cullFace(flipped?gl.BACK:gl.FRONT);glass.forEach(draw);
++ gl.cullFace(flipped?gl.FRONT:gl.BACK);glass.forEach(draw);
++ gl.disable(gl.CULL_FACE);gl.cullFace(gl.BACK);
++ transparent.filter(d=>!glass.includes(d)).forEach(draw);gl.depthMask(true)}
+  let refl=null;
 --- a/app/src/main/java/ru/logancontrol/pro/MainActivity.java
 +++ b/app/src/main/java/ru/logancontrol/pro/MainActivity.java
 @@ -172,3 +172,3 @@
