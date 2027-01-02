@@ -90,10 +90,15 @@
 +$('cinematic-still').style.objectFit='contain';const af=gl.getExtension('EXT_texture_filter_anisotropic');
 +const textures=await Promise.all(j.images.map(async img=>{let v=j.bufferViews[img.bufferView],bm=await createImageBitmap(new Blob([bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength)],{type:img.mimeType}),{colorSpaceConversion:'none'});let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bm);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);if(af)gl.texParameterf(gl.TEXTURE_2D,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));bm.close();return t}));
  const texFor=o=>o?textures[j.textures[o.index].source]:white;
+@@ -344,3 +361,3 @@
+ let wind=0;window.setSceneWeather=(code,isDay,windSpeed=0)=>{wind=Math.min(18,Math.max(0,Number(windSpeed)||0));modeCode=Number(code);day=Boolean(isDay);Object.assign(weather,weatherMode(code,day));updateCinematic();dirty=true;paintSky(performance.now());paintFx(performance.now());ensureFrame()};
+-window.drive=v=>{speed=Math.max(0,Number(v)||0);speedAt=performance.now();updateCinematic();dirty=true;ensureFrame()};
++window.drive=v=>{if(speed===0&&Number(v)===0)return;speed=Math.max(0,Number(v)||0);speedAt=performance.now();updateCinematic();dirty=true;ensureFrame()};
+ let cinematicEnabled=true,cinematicActive=false,cinematicKey='',pendingPhoto='',photoToken=0;
 @@ -382,3 +399,3 @@
  canvas.onpointermove=e=>{if(!pointers.has(e.pointerId))return;let last=pointers.get(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);if(pointers.size===2){let z=len();if(pinch>0)dist=Math.max(5.5,Math.min(14,dist*pinch/z));pinch=z;}else{yaw-=(e.clientX-last[0])*.009;pitch=Math.max(-.10,Math.min(.9,pitch+(e.clientY-last[1])*.007));}dirty=true;ensureFrame()};
 -canvas.onpointerup=canvas.onpointercancel=e=>{pointers.delete(e.pointerId);pinch=0;updateCinematic();ensureFrame()};canvas.ondblclick=()=>window.resetSceneCamera();
-+canvas.onpointerup=canvas.onpointercancel=e=>{pointers.delete(e.pointerId);dirty=true;pinch=0;updateCinematic();ensureFrame()};canvas.ondblclick=()=>window.resetSceneCamera();
++canvas.onpointerup=canvas.onpointercancel=e=>{pointers.delete(e.pointerId);dirty=true;pinch=0;updateCinematic();ensureFrame()};canvas.ondblclick=e=>e.preventDefault();
  canvas.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(5.5,Math.min(14,dist*Math.exp(e.deltaY*.001)));updateCinematic();dirty=true;ensureFrame()},{passive:false});
 @@ -447,3 +464,8 @@
  function streetView(){return !weather.night && weather.kind==="clear"}
@@ -107,13 +112,48 @@
   const street=streetView(),offset=street?Math.max(0,1-Math.abs(yaw-.76)/.72):0;
 --- a/app/src/main/java/ru/logancontrol/pro/MainActivity.java
 +++ b/app/src/main/java/ru/logancontrol/pro/MainActivity.java
-@@ -421,3 +421,3 @@
+@@ -172,3 +172,3 @@
+                 panel.addView(label("Распознавание передачи и ЭКО — расчётные подсказки, требуют калибровки на автомобиле. N означает остановку или движение на холостых оборотах. Положение рычага и задняя передача неизвестны. Нет управления ЭБУ.",16,WHITE));
+-                panel.addView(label("Детализированная 3D-модель Alpha 22 и погодное освещение. Голосовые подсказки и погода — София. Музыка и навигация в отдельных вкладках. Чтение кодов ошибок пока не подключено.",16,MUTED));
++                panel.addView(label("Двойное касание автомобиля на стоянке разворачивает и сворачивает 3D-сцену. Голосовые подсказки и погода — София. Музыка и навигация в отдельных вкладках. Чтение кодов ошибок пока не подключено.",16,MUTED));
+                 LinearLayout modelControls=new LinearLayout(this);addButton(modelControls,"3D-модель",v->{use3D=true;getPreferences(0).edit().putBoolean("use3D",true).apply();showPage(0);});addButton(modelControls,"Фото Logan",v->{use3D=false;getPreferences(0).edit().putBoolean("use3D",false).apply();showPage(0);});panel.addView(modelControls);
+@@ -186,4 +186,5 @@
+     private void sample(){
++        if(!demo&&expandedCar&&values.get(13)!=null&&values.get(13)>=1)expandCar(false);
+         style.update(SystemClock.elapsedRealtime(),values.get(13),values.get(12),values.get(4),values.get(17));
+-        if(sceneReady&&carWeb!=null)carWeb.evaluateJavascript("window.drive&&window.drive("+values.get(13)+")",null);
++        if(sceneReady&&carWeb!=null)carWeb.evaluateJavascript("window.drive&&window.drive("+(demo&&expandedCar?Double.valueOf(0):values.get(13))+")",null);
+         shownGear=gearLatch.update(values.get(0x0D),values.get(0x0C),SystemClock.elapsedRealtime());
+@@ -421,3 +422,3 @@
          addButton(keys,"Получить ключ",v->{try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://yandex.ru/dev/weather/doc/ru/concepts/api")));}catch(Exception e){key.setError("Браузер недоступен");}});panel.addView(keys);
 -        CheckBox live=new CheckBox(this);live.setTextColor(WHITE);live.setText("Всегда показывать интерактивную 3D-модель");live.setChecked(getPreferences(0).getBoolean("live3d",false));live.setOnCheckedChangeListener((b,on)->getPreferences(0).edit().putBoolean("live3d",on).apply());panel.addView(live);
 +        CheckBox live=new CheckBox(this);live.setTextColor(WHITE);live.setText("Детальная 3D-сцена до 4K на стоянке");live.setChecked(getPreferences(0).getBoolean("live3d",true));live.setOnCheckedChangeListener((b,on)->getPreferences(0).edit().putBoolean("live3d",on).apply());panel.addView(live);
      }
-@@ -471,3 +471,3 @@
+@@ -470,5 +471,25 @@
+     }
++    private FrameLayout.LayoutParams compactCar;
++    private boolean expandedCar;
++    private void expandCar(boolean expand){
++        if(carWeb==null||compactCar==null||expandedCar==expand)return;
++        expandedCar=expand;
++        carWeb.setLayoutParams(expand?new FrameLayout.LayoutParams(-1,-1):compactCar);
++    }
      private void attachCar(){
 -        final WebView view=new WebView(this);carWeb=view;view.setBackgroundColor(Color.TRANSPARENT);view.getSettings().setJavaScriptEnabled(true);view.getSettings().setAllowFileAccess(false);view.getSettings().setAllowContentAccess(false);view.getSettings().setBlockNetworkLoads(true);view.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;} @Override public void onPageFinished(WebView w,String url){if(carWeb==w){sceneReady=true;w.evaluateJavascript("window.setSceneRealism&&window.setSceneRealism("+(!getPreferences(0).getBoolean("live3d",false))+")",null);syncSceneWeather();applyView();}}});
+-        content.addView(view,new FrameLayout.LayoutParams(1,1));content.post(()->{if(carWeb!=view)return;float sc=Math.min(content.getWidth()/1280f,content.getHeight()/570f);FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,(int)(630*sc)),Math.max(1,(int)(300*sc)));lp.leftMargin=(int)((content.getWidth()-1280*sc)/2+325*sc);lp.topMargin=(int)((content.getHeight()-570*sc)/2+54*sc);view.setLayoutParams(lp);});view.loadUrl("file:///android_asset/logan3d.html");
++        expandedCar=false;compactCar=null;
 +        final WebView view=new WebView(this);carWeb=view;view.setBackgroundColor(Color.TRANSPARENT);view.getSettings().setJavaScriptEnabled(true);view.getSettings().setAllowFileAccess(false);view.getSettings().setAllowContentAccess(false);view.getSettings().setBlockNetworkLoads(true);view.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;} @Override public void onPageFinished(WebView w,String url){if(carWeb==w){sceneReady=true;w.evaluateJavascript("window.setSceneRealism&&window.setSceneRealism("+(!getPreferences(0).getBoolean("live3d",true))+")",null);syncSceneWeather();applyView();}}});
-         content.addView(view,new FrameLayout.LayoutParams(1,1));content.post(()->{if(carWeb!=view)return;float sc=Math.min(content.getWidth()/1280f,content.getHeight()/570f);FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,(int)(630*sc)),Math.max(1,(int)(300*sc)));lp.leftMargin=(int)((content.getWidth()-1280*sc)/2+325*sc);lp.topMargin=(int)((content.getHeight()-570*sc)/2+54*sc);view.setLayoutParams(lp);});view.loadUrl("file:///android_asset/logan3d.html");
++        content.addView(view,new FrameLayout.LayoutParams(1,1));content.post(()->{if(carWeb!=view)return;float sc=Math.min(content.getWidth()/1280f,content.getHeight()/570f);FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,(int)(630*sc)),Math.max(1,(int)(300*sc)));lp.leftMargin=(int)((content.getWidth()-1280*sc)/2+325*sc);lp.topMargin=(int)((content.getHeight()-570*sc)/2+54*sc);compactCar=lp;view.setLayoutParams(lp);});
++        GestureDetector gestures=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
++            @Override public boolean onDown(MotionEvent e){return true;}
++            @Override public boolean onDoubleTap(MotionEvent e){
++                if(view!=carWeb)return false;
++                Double speed=values.get(13);
++                if(demo||expandedCar||speed==null||speed<1)expandCar(!expandedCar);
++                return true;
++            }
++        });
++        gestures.setIsLongpressEnabled(false);
++        view.setOnTouchListener((v,e)->{gestures.onTouchEvent(e);return false;});
++        view.loadUrl("file:///android_asset/logan3d.html");
+     }
