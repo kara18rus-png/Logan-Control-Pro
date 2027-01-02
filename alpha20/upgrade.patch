@@ -1,0 +1,234 @@
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -5,7 +5,7 @@
+     defaultConfig {
+-        applicationId 'ru.logancontrol.pro.v2.alpha19'
++        applicationId 'ru.logancontrol.pro.v2.alpha20'
+         minSdk 26
+         targetSdk 34
+-        versionCode 39
+-        versionName '2.0-alpha19-uhd'
++        versionCode 40
++        versionName '2.0-alpha20-uhd'
+     }
+--- a/tests/verify_visual_assets.js
++++ b/tests/verify_visual_assets.js
+@@ -21,3 +21,3 @@
+ const pulse=()=>{now+=200;assert(frame);frame(now)};
+-(async()=>{await vm.runInNewContext(code,sandbox);assert(document.body.dataset.ready==='true',elements.loading.textContent);photoIs('clear');assert(calls>100);
++(async()=>{await vm.runInNewContext(code.replace('render();paintSky(performance.now());paintFx(performance.now());updateCinematic();', 'window.inspect=()=>({centres,phase,yaw,roll,wheelTransform,draws});render();paintSky(performance.now());paintFx(performance.now());updateCinematic();'),sandbox);assert(document.body.dataset.ready==='true',elements.loading.textContent);photoIs('clear');assert(calls>100);
+  for(const [code,day,name] of [[3,true,'cloud'],[65,true,'rain'],[75,true,'snow'],[45,true,'fog'],[0,false,'night'],[95,false,'night-rain'],[75,false,'night-snow'],[45,false,'night-fog']]){sandbox.window.setSceneWeather(code,day);if(data('still-'+name))photoIs(name);else liveIs()}
+@@ -30,2 +30,11 @@
+  sandbox.window.drive(50);pulse();assert(c.width*c.height<2500000);sandbox.window.drive(0);pulse();assert.equal(c.width,3840);
++ const snap=sandbox.window.inspect();
++ assert(Math.abs(snap.roll(1000,3.6)-1/.3075)<1e-8);
++ assert(snap.draws.filter(d=>d.wheel).length>=80);
++ const hub=snap.centres[1];assert(hub.r>0);
++ c.onpointerdown({pointerId:8,clientX:hub.cx,clientY:hub.cy});
++ c.onpointermove({pointerId:8,clientX:hub.cx+hub.r/2,clientY:hub.cy});c.onpointerup({pointerId:8});
++ const moved=sandbox.window.inspect();assert(moved.phase!==snap.phase && moved.yaw===snap.yaw);
++ pulse();assert(sandbox.window.inspect().phase!==moved.phase);
++ sandbox.window.resetSceneCamera();pulse();
+  console.log('Exact embedded GLB, photo switching, rotation/reset, live movement & wet reflection draw calls passed',calls);
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -16,3 +16,3 @@
+     </queries>
+-    <application android:label="Logan Control Pro Alpha 19" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
++    <application android:label="Logan Control Pro Alpha 20" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
+         <service android:name="ru.logancontrol.pro.MusicAccess" android:label="Logan Control Pro • управление музыкой" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
+--- a/app/src/main/assets/logan3d.html
++++ b/app/src/main/assets/logan3d.html
+@@ -22,3 +22,3 @@
+ uniform int useTex,useMR,useNormal,floorMode,bodyPaint,matType;
+-uniform float normalScale,wetness,snowfall,nightMode,cloudiness,fogginess;
++uniform float spin;uniform float normalScale,wetness,snowfall,nightMode,cloudiness,fogginess;
+ uniform sampler2D yard;uniform float focal;uniform sampler2D colTex,mrTex,normTex,envDay,envCloud,envNight,shadowMap,reflectionTex;
+@@ -161,2 +161,11 @@
+  }
++ vec2 wr=vec2(pos.y-.3075,pos.z-sign(pos.z)*1.315);
++ float radius=length(wr);
++ float theta=atan(wr.y,wr.x)-spin;
++ if(matType==10&&radius>.06&&radius<.19){
++  float face=smoothstep(.72,.975,abs(N.x));
++  vec2 tang=vec2(-wr.y,wr.x)/max(.01,radius);
++  float flute=sin(10.*theta+.67)*face;
++  N=normalize(N+vec3(0.,tang*.092*flute));
++ }
+  vec3 R=reflect(-V,N);
+@@ -184,7 +193,7 @@
+  if(matType==10){
+-   m=.82;r=mix(.28,.195,wetness);
++   m=.74;r=mix(.235,.17,wetness);
+    vec2 rimUV=vec2(pos.y,pos.z);
+-   float machining=sin(length(vec2(pos.y-.30,abs(pos.z)-1.315))*1700.);
++   float machining=sin(radius*1700.);
+    float fineRim=machining/(1.+pixelSpan*1600.);
+-   b.rgb*=1.13+.045*fineRim;
++   b.rgb*=(.73+.55*smoothstep(.67,.99,abs(N.x))+.055*fineRim);
+    r=clamp(r+.025*fineRim,.18,.38);
+@@ -244,2 +253,18 @@
+    c*=.64+.36*vis;
++ }
++ if(matType==11)c*=.26;
++ if(matType==12){
++  float lines=sin(2100.*radius)/(1.+pixelSpan*1200.);
++  c*=.47+.13*lines;
++ }
++ if(matType==8 && radius>.201 && radius<.302 && abs(N.x)>.55){
++  float bead=exp(-pow(abs(radius-.213)*480.,2.))+exp(-pow(abs(radius-.274)*640.,2.));
++  float rib=sin(356.*theta)*smoothstep(.261,.28,radius)/(1.+pixelSpan*580.);
++  c*=1.18+.36*bead+.13*rib;
++  c+=vec3(.004,.0045,.005)*oc;
++ }
++ if(bodyPaint==1){
++   float beltLine=exp(-pow(abs(R.y-.068)*13.,2.));
++   c*=vec3(.91,.957,1.)*(.92+.08*vis);
++   c+=vec3(.021,.024,.027)*beltLine*oc*(1.-nightMode*.82);
+  }
+@@ -313,3 +338,3 @@
+ const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,VERT));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,FRAG));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+-const U={};for(const k of ['yard','focal','vp','model','eye','base','metallic','roughness','coat','useTex','useMR','floorMode','colTex','mrTex','wetness','snowfall','nightMode','cloudiness','fogginess','bodyPaint','matType','normalScale','useNormal','normTex','envDay','envCloud','envNight','shadowMap','lightVP','viewportSize','skyForward','skyRight','skyUp','mirrorPass','hasReflection','reflectionTex'])U[k]=gl.getUniformLocation(program,k);
++const U={};for(const k of ['spin','yard','focal','vp','model','eye','base','metallic','roughness','coat','useTex','useMR','floorMode','colTex','mrTex','wetness','snowfall','nightMode','cloudiness','fogginess','bodyPaint','matType','normalScale','useNormal','normTex','envDay','envCloud','envNight','shadowMap','lightVP','viewportSize','skyForward','skyRight','skyUp','mirrorPass','hasReflection','reflectionTex'])U[k]=gl.getUniformLocation(program,k);
+ const identity=()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+@@ -323,3 +348,3 @@
+  const n=node.name||'';
+- if(!/R15 barrel|Mounting bolt|Centre cap|Diamond centre|195-60-R15 tyre|Sidewall moulding ring|brake rotor|Machined friction ring|brake drum|5 twin-spoke casting|machined rim lip|Valve stem|Valve cap|winter chevron tread|Raised (NOKIAN|NORDMAN|195)/i.test(n))return null;
++ if(!/R15 barrel|Mounting bolt|Centre cap|Centre polished lip|Diamond centre|195-60-R15 tyre|Sidewall moulding ring|brake rotor|Machined friction ring|brake drum|5 twin-spoke casting|machined rim lip|Valve stem|Valve cap|winter chevron tread|Raised (NOKIAN|NORDMAN|195)/i.test(n))return null;
+  return [0,.3075,c[2]>0?1.315:-1.315];
+@@ -334,3 +359,31 @@
+ for(const node of j.nodes){if(node.mesh==null)continue;const model=trs(node);for(const p of j.meshes[node.mesh].primitives){let vao=gl.createVertexArray();gl.bindVertexArray(vao);let a=p.attributes;attr(0,accessor(a.POSITION),3);attr(1,accessor(a.NORMAL),3);if(a.TEXCOORD_0!=null)attr(2,accessor(a.TEXCOORD_0),2);else{gl.disableVertexAttribArray(2);gl.vertexAttrib2f(2,0,0)}if(a.COLOR_0!=null)attr(3,accessor(a.COLOR_0),3);else gl.disableVertexAttribArray(3);let ix=accessor(p.indices);buffer(gl.ELEMENT_ARRAY_BUFFER,ix);let pa=j.accessors[a.POSITION],c=pa.min.map((x,i)=>(x+pa.max[i])/2+model[12+i]);draws.push({vao,count:ix.length,type:ix instanceof Uint32Array?gl.UNSIGNED_INT:ix instanceof Uint8Array?gl.UNSIGNED_BYTE:gl.UNSIGNED_SHORT,model,mat:j.materials[p.material],center:c,hasColor:a.COLOR_0!=null,wheel:wheelCenter(node,c)})}}
+-let floor=gl.createVertexArray();gl.bindVertexArray(floor);attr(0,new Float32Array([-20,-.009,-20,20,-.009,-20,20,-.009,20,-20,-.009,20]),3);buffer(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array([0,2,1,0,3,2]));gl.bindVertexArray(null);gl.vertexAttrib3f(3,1,1,1);
++// Concentric bolt wells, stepped centre caps and bright outer bead.
++function lathe(side,axle,profile,mat,bolts=false){
++ const positions=[],normals=[],indices=[],steps=bolts?28:112;
++ for(let k=0;k<(bolts?4:1);k++){
++  const y=.3075+(bolts?(k&1?1:-1)*.02725:0),z=axle+(bolts?(k&2?1:-1)*.02725:0);
++  for(let f=1;f<profile.length;f++){
++   const [r0,x0]=profile[f-1],[r1,x1]=profile[f],dr=r1-r0,dx=x1-x0,L=Math.hypot(dr,dx),base=positions.length/3;
++   for(let i=0;i<=steps;i++){
++    const t=i*2*Math.PI/steps,c=Math.cos(t),h=Math.sin(t);
++    for(const [r,x] of [profile[f-1],profile[f]]){
++     positions.push(side*x,y+c*r,z+h*r);normals.push(side*dr/L,-dx*c/L,-dx*h/L);
++    }
++    const u=base+2*i;
++    if(i<steps)indices.push(...(side>0?[u,u+1,u+2,u+2,u+1,u+3]:[u,u+2,u+1,u+2,u+3,u+1]));
++   }
++  }
++ }
++ const vao=gl.createVertexArray();gl.bindVertexArray(vao);attr(0,new Float32Array(positions),3);attr(1,new Float32Array(normals),3);buffer(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices));
++ draws.push({vao,count:indices.length,type:gl.UNSIGNED_SHORT,model:identity(),mat,center:[side*.835,.3075,axle],wheel:[0,.3075,axle]});
++}
++const graphite={name:'Hub recess',pbrMetallicRoughness:{baseColorFactor:[.009,.011,.014,1],metallicFactor:.31,roughnessFactor:.41}};
++for(const side of [-1,1])for(const axle of [-1.315,1.315]){
++ lathe(side,axle,[[.007,.8341],[.009,.8342],[.0106,.8354],[.0113,.8338]],graphite,true);
++ lathe(side,axle,[[.0113,.8338],[.0122,.8341],[.013,.8332]],j.materials[38],true);
++ lathe(side,axle,[[.024,.835],[.0254,.8356],[.027,.834],[.0276,.8336]],graphite);
++ lathe(side,axle,[[.195,.8356],[.1975,.8381],[.2007,.8383],[.203,.8352]],j.materials[38]);
++}
++gl.bindVertexArray(null);
++let floor=gl.createVertexArray();gl.bindVertexArray(floor);attr(0,new Float32Array([-20,-.0006,-20,20,-.0006,-20,20,-.0006,20,-20,-.0006,20]),3);buffer(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array([0,2,1,0,3,2]));gl.bindVertexArray(null);gl.vertexAttrib3f(3,1,1,1);
+ let skyQuad=gl.createVertexArray();gl.bindVertexArray(skyQuad);attr(0,new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3);buffer(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array([0,1,2,0,2,3]));gl.bindVertexArray(null);
+@@ -365,3 +418,3 @@
+ gl.uniform1i(U.envDay,3);gl.uniform1i(U.envCloud,4);gl.uniform1i(U.envNight,5);gl.uniform1i(U.shadowMap,6);gl.uniform1i(U.normTex,2);
+-function classify(mat){let n=mat.name||'';if(n==='Graphite dark grey metallic'||n==='A22 graphite mirror cap')return 1;if(n==='Tinted glazing')return 2;if(n==='Tinted side and rear glazing')return 9;if(n==='Clear headlamp cover')return 3;if(n.includes('dark optical convex lens'))return 4;if(/projector ring|mirror reflector|polished reflector|chrome|machined/i.test(n))return 7;if(/cast alloy/i.test(n))return 10;if(/tyre|tread block|mudguard|sidewall/i.test(n))return 8;if(/matte black|rubber|tread|fog recess|black seals|deep housing|charcoal bumper|matte upper grille/i.test(n))return 5;if(/Podveska_Salon/i.test(n))return 6;return 0}
++function classify(mat){let n=mat.name||'';if(n==='Wheel inner barrel')return 11;if(n==='Brake disc steel'||n==='Brake iron')return 12;if(n==='Graphite dark grey metallic'||n==='A22 graphite mirror cap')return 1;if(n==='Tinted glazing')return 2;if(n==='Tinted side and rear glazing')return 9;if(n==='Clear headlamp cover')return 3;if(n.includes('dark optical convex lens'))return 4;if(/projector ring|mirror reflector|polished reflector|chrome|machined/i.test(n))return 7;if(/cast alloy/i.test(n))return 10;if(/tyre|tread block|mudguard|sidewall/i.test(n))return 8;if(/matte black|rubber|tread|fog recess|black seals|deep housing|charcoal bumper|matte upper grille/i.test(n))return 5;if(/Podveska_Salon/i.test(n))return 6;return 0}
+ 
+@@ -383,3 +436,3 @@
+ let wind=0;window.setSceneWeather=(code,isDay,windSpeed=0)=>{wind=Math.min(18,Math.max(0,Number(windSpeed)||0));modeCode=Number(code);day=Boolean(isDay);Object.assign(weather,weatherMode(code,day));updateCinematic();dirty=true;paintSky(performance.now());paintFx(performance.now());ensureFrame()};
+-window.drive=v=>{if(speed===0&&Number(v)===0)return;speed=Math.max(0,Number(v)||0);speedAt=performance.now();updateCinematic();dirty=true;ensureFrame()};
++window.drive=v=>{if(Number(v)>0){freeSpin=0;grab=null;if(speed===0)frameAt=performance.now()}if(speed===0&&Number(v)===0)return;speed=Math.max(0,Number(v)||0);speedAt=performance.now();updateCinematic();dirty=true;ensureFrame()};
+ let cinematicEnabled=true,cinematicActive=false,cinematicKey='',pendingPhoto='',photoToken=0;
+@@ -410,4 +463,5 @@
+ window.setSceneRealism=enabled=>{cinematicEnabled=Boolean(enabled);updateCinematic();dirty=true;ensureFrame()};
+-window.resetSceneCamera=()=>{yaw=.76;pitch=.19;dist=8.0;updateCinematic();dirty=true;ensureFrame()};
++window.resetSceneCamera=()=>{coast=freeSpin=0;grab=null;yaw=.76;pitch=.19;dist=8.0;updateCinematic();dirty=true;ensureFrame()};
+ window.loganView=v=>{
++ coast=freeSpin=0;grab=null;
+  if(v==='reset'){window.resetSceneCamera();return}
+@@ -419,5 +473,42 @@
+ let pointers=new Map(),pinch=0;const len=()=>{let [a,b]=[...pointers.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);updateCinematic();dirty=true;ensureFrame();if(pointers.size===2)pinch=len()};
+-canvas.onpointermove=e=>{if(!pointers.has(e.pointerId))return;let last=pointers.get(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);if(pointers.size===2){let z=len();if(pinch>0)dist=Math.max(5.5,Math.min(14,dist*pinch/z));pinch=z;}else{yaw-=(e.clientX-last[0])*.009;pitch=Math.max(-.10,Math.min(.9,pitch+(e.clientY-last[1])*.007));}dirty=true;ensureFrame()};
+-canvas.onpointerup=canvas.onpointercancel=e=>{pointers.delete(e.pointerId);dirty=true;pinch=0;updateCinematic();ensureFrame()};canvas.ondblclick=e=>e.preventDefault();
++let coast=0,freeSpin=0,grab=null,lastMove=0,centres=[];
++const roll=(ms,kmh)=>ms*kmh/(3600*.3075);
++function projectWheels(vp,eye){
++ const point=(x,y,z)=>{
++  const w=x*vp[3]+y*vp[7]+z*vp[11]+vp[15];
++  return [(1+(x*vp[0]+y*vp[4]+z*vp[8]+vp[12])/w)*canvas.clientWidth*.5,(1-(x*vp[1]+y*vp[5]+z*vp[9]+vp[13])/w)*canvas.clientHeight*.5];
++ };
++ centres=[];
++ if(Math.abs(eye[0])<1.6||eye[1]>3.6)return;
++ const sign=Math.sign(eye[0]);
++ for(const z of [-1.315,1.315]){
++  const x=.838*sign,[cx,cy]=point(x,.3075,z),q=point(x,.615,z);
++  centres.push({cx,cy,sign,r:Math.hypot(q[0]-cx,q[1]-cy)});
++ }
++}
++canvas.onpointerdown=e=>{
++ canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);
++ coast=freeSpin=0;lastMove=performance.now();frameAt=lastMove;
++ grab=!speed&&!cinematicActive&&pointers.size===1?centres.find(q=>Math.hypot((e.clientX-q.cx)*1.15,e.clientY-q.cy)<q.r):null;
++ updateCinematic();dirty=true;ensureFrame();if(pointers.size===2)pinch=len();
++};
++canvas.onpointermove=e=>{
++ if(!pointers.has(e.pointerId))return;
++ let last=pointers.get(e.pointerId),dx=e.clientX-last[0],dy=e.clientY-last[1],now=performance.now(),dt=Math.max(9,now-lastMove);lastMove=now;
++ pointers.set(e.pointerId,[e.clientX,e.clientY]);
++ if(pointers.size===2){let z=len();if(pinch>0&&z>0)dist=Math.max(5.5,Math.min(14,dist*pinch/z));pinch=z;}
++ else if(grab){
++  const turn=-grab.sign*dx/Math.max(14,grab.r);
++  phase=(phase+turn)%(2*Math.PI);freeSpin=Math.max(-.014,Math.min(.014,turn/dt));
++ }else{
++  const delta=-dx*5.2/Math.max(300,canvas.clientWidth);
++  yaw+=delta;coast=Math.max(-.004,Math.min(.004,delta/dt));
++  pitch=Math.max(-.065,Math.min(.86,pitch+dy*1.95/Math.max(240,canvas.clientHeight)));
++ }
++ dirty=true;ensureFrame()
++};
++canvas.onpointerup=canvas.onpointercancel=e=>{
++ pointers.delete(e.pointerId);if(e.type==='pointercancel'||performance.now()-lastMove>85)coast=freeSpin=0;
++ grab=null;dirty=true;pinch=0;updateCinematic();ensureFrame()
++};canvas.ondblclick=e=>e.preventDefault();
+ canvas.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(5.5,Math.min(14,dist*Math.exp(e.deltaY*.001)));updateCinematic();dirty=true;ensureFrame()},{passive:false});
+@@ -488,3 +579,3 @@
+ function render(){
+- const cw=Math.max(1,canvas.clientWidth),ch=Math.max(1,canvas.clientHeight),mobile=speed>.5||pointers.size>0;
++ const cw=Math.max(1,canvas.clientWidth),ch=Math.max(1,canvas.clientHeight),mobile=speed>.5||pointers.size>0||!!coast||!!freeSpin;
+  const native=Math.max(1,devicePixelRatio||1);
+@@ -496,4 +587,4 @@
+  const rad=range*Math.cos(actualPitch),eye=[target[0]+rad*Math.sin(actualYaw),target[1]+range*Math.sin(actualPitch),target[2]+rad*Math.cos(actualYaw)],vp=mul(persp(w/h),look(eye,target));
+- const forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward);
+- gl.uniform1f(U.focal,persp(w/h)[5]);gl.uniform3fv(U.skyForward,forward);gl.uniform3fv(U.skyRight,right);gl.uniform3fv(U.skyUp,up);
++ projectWheels(vp,eye);const forward=norm(sub(target,eye)),right=norm(cross(forward,[0,1,0])),up=cross(right,forward);
++ gl.uniform1f(U.spin,phase);gl.uniform1f(U.focal,persp(w/h)[5]);gl.uniform3fv(U.skyForward,forward);gl.uniform3fv(U.skyRight,right);gl.uniform3fv(U.skyUp,up);
+  gl.uniform1i(U.reflectionTex,7);gl.uniform1i(U.hasReflection,0);gl.uniform1i(U.mirrorPass,0);gl.uniform1i(U.floorMode,0);
+@@ -514,3 +605,3 @@
+    bindUnit(7,white);gl.bindFramebuffer(gl.FRAMEBUFFER,refl.fbo);gl.viewport(0,0,refl.w,refl.h);gl.uniform2f(U.viewportSize,refl.w,refl.h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+-   const mirror=[1,0,0,0,0,-1,0,0,0,0,1,0,0,-.018,0,1],refEye=[eye[0],-eye[1]-.018,eye[2]];
++   const mirror=[1,0,0,0,0,-1,0,0,0,0,1,0,0,-.0012,0,1],refEye=[eye[0],-eye[1]-.0012,eye[2]];
+    gl.uniformMatrix4fv(U.vp,false,mul(vp,mirror));gl.uniform3fv(U.eye,refEye);gl.uniform1i(U.mirrorPass,1);vehicle(refEye);
+@@ -528,6 +619,12 @@
+  if(!active&&speed>0){speed=0;updateCinematic();dirty=true}
+- if(active){phase=(phase+dt*speed*.000903)%6.283185;dirty=true}
+- if(dirty&&(ms-modelAt>32||!modelAt)){if(!cinematicActive)render();modelAt=ms;dirty=false}
++ if(active){phase=(phase+roll(dt,speed))%(Math.PI*2);dirty=true}
++ if(!pointers.size&&(coast||freeSpin)){
++  yaw+=coast*dt;phase=(phase+freeSpin*dt)%(Math.PI*2);
++  coast*=Math.exp(-dt/155);freeSpin*=Math.exp(-dt/350);
++  if(Math.abs(coast)<.000045)coast=0;if(Math.abs(freeSpin)<.00006)freeSpin=0;
++  dirty=true;
++ }
++ if(dirty&&(ms-modelAt>15||!modelAt)){if(!cinematicActive)render();modelAt=ms;dirty=false}
+  if(animated&&ms-paintAt>32){paintFx(ms);paintAt=ms}
+- if(active||animated||dirty)ensureFrame();
++ if(active||animated||dirty||coast||freeSpin)ensureFrame();
+ }
+--- a/app/src/main/java/ru/logancontrol/pro/MainActivity.java
++++ b/app/src/main/java/ru/logancontrol/pro/MainActivity.java
+@@ -172,3 +172,3 @@
+                 panel.addView(label("Распознавание передачи и ЭКО — расчётные подсказки, требуют калибровки на автомобиле. N означает остановку или движение на холостых оборотах. Положение рычага и задняя передача неизвестны. Нет управления ЭБУ.",16,WHITE));
+-                panel.addView(label("Двойное касание автомобиля на стоянке разворачивает и сворачивает 3D-сцену. Голосовые подсказки и погода — София. Музыка и навигация в отдельных вкладках. Чтение кодов ошибок пока не подключено.",16,MUTED));
++                panel.addView(label("На стоянке проведи по колесу, чтобы его прокрутить, или по кузову, чтобы повернуть машину. Двойное касание меняет размер сцены. Голосовые подсказки и погода — София. Музыка и навигация в отдельных вкладках. Чтение кодов ошибок пока не подключено.",16,MUTED));
+                 LinearLayout modelControls=new LinearLayout(this);addButton(modelControls,"3D-модель",v->{use3D=true;getPreferences(0).edit().putBoolean("use3D",true).apply();showPage(0);});addButton(modelControls,"Фото Logan",v->{use3D=false;getPreferences(0).edit().putBoolean("use3D",false).apply();showPage(0);});panel.addView(modelControls);
