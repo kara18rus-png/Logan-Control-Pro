@@ -1,0 +1,119 @@
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -5,7 +5,7 @@
+     defaultConfig {
+-        applicationId 'ru.logancontrol.pro.v2.alpha17'
++        applicationId 'ru.logancontrol.pro.v2.alpha18'
+         minSdk 26
+         targetSdk 34
+-        versionCode 37
+-        versionName '2.0-alpha17-voice'
++        versionCode 38
++        versionName '2.0-alpha18-uhd'
+     }
+--- a/tests/verify_visual_assets.js
++++ b/tests/verify_visual_assets.js
+@@ -28,2 +28,4 @@
+  sandbox.window.loganView('reset');photoIs('rain');
++ sandbox.window.setSceneRealism(false);c.clientWidth=3840;c.clientHeight=2160;pulse();assert.equal(c.width,3840);assert.equal(c.height,2160);
++ sandbox.window.drive(50);pulse();assert(c.width*c.height<2500000);sandbox.window.drive(0);pulse();assert.equal(c.width,3840);
+  console.log('Exact embedded GLB, photo switching, rotation/reset, live movement & wet reflection draw calls passed',calls);
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -16,3 +16,3 @@
+     </queries>
+-    <application android:label="Logan Control Pro Alpha 17" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
++    <application android:label="Logan Control Pro Alpha 18" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
+         <service android:name="ru.logancontrol.pro.MusicAccess" android:label="Logan Control Pro • управление музыкой" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
+--- a/app/src/main/assets/logan3d.html
++++ b/app/src/main/assets/logan3d.html
+@@ -44,3 +44,3 @@
+  vec2 pix=1./vec2(textureSize(shadowMap,0));float v=0.;
+- for(int x=-1;x<=1;x++){for(int y=-1;y<=1;y++){float d=texture(shadowMap,uv.xy+vec2(float(x),float(y))*pix*1.35).r;v+=step(uv.z-bias,d);}}
++ for(int x=-1;x<=1;x++){for(int y=-1;y<=1;y++){float d=texture(shadowMap,uv.xy+vec2(float(x),float(y))*pix*1.65).r;v+=step(uv.z-bias,d);}}
+  return v/9.;
+@@ -82,8 +82,12 @@
+    float edge=pow(clamp(1.-pow(abs(xy.x),2.4),0.,1.),1.8)*pow(clamp(1.-pow(abs(xy.y),2.3),0.,1.),1.5);
+-   outColor=vec4(tone(skyColor),edge*.56);return;
++   float horizonGlow=exp(-pow(abs(xy.y-.16)*1.75,2.));
++   vec3 sweep=mix(vec3(.052,.073,.102),vec3(.29,.348,.40),horizonGlow);
++   sweep*=mix(1.,.092,nightMode);
++   sweep=mix(sweep,skyColor,.19+.22*fogginess);
++   outColor=vec4(tone(sweep*(1.-.18*dot(xy,xy))),1.);return;
+  }
+  if(floorMode==1){
+-   float foot=length(pos.xz/vec2(2.0,3.35));float fade=(1.-smoothstep(.43,1.14,foot))*.98;
++   float foot=length(pos.xz/vec2(8.0,9.5));float fade=(1.-smoothstep(.43,1.14,foot))*.98;
+    vec2 screen=gl_FragCoord.xy/viewportSize;
+-   fade*=smoothstep(0.,.12,screen.y)*smoothstep(0.,.09,screen.x)*smoothstep(0.,.09,1.-screen.x);
++   fade=1.-smoothstep(.48,1.3,foot);
+    if(fade<.003)discard;
+@@ -91,3 +95,3 @@
+    float coarse=noise(pos.xz*15.3),stone=pow(noise(pos.xz*91.),3.);
+-   vec3 col=vec3(.026,.028,.031)*(.39+.37*grain+.31*fine+.42*coarse+.52*stone);
++   vec3 col=vec3(.064,.069,.077)*(.39+.37*grain+.31*fine+.42*coarse+.52*stone);
+    float puddle=wetness*smoothstep(.27,.58,patchNoise+coarse*.13);
+@@ -117,2 +121,4 @@
+    c+=vec3(.008,.010,.014)*wetness*pow(1.-nv,3.)*puddle*(1.-occ);
++   float distanceFade=smoothstep(2.2,8.,length(pos.xz));
++   c=mix(c,vec3(.23,.275,.32)*mix(1.,.085,nightMode),distanceFade*.88);
+    vec3 groundTone=tone(c);
+@@ -147,2 +153,8 @@
+  vec3 R=reflect(-V,N);
++ // Wide overhead diffuser and a long side window, in world space.
++ float topBox=1.-smoothstep(.13,.23,abs(R.y-.72));
++ topBox*=smoothstep(-.4,.15,R.z);
++ float strip=(1.-smoothstep(.035,.088,abs(R.y-.235)))*smoothstep(.13,.58,abs(R.x));
++ float softKey=(topBox*.34+strip*.58)*(1.-.78*nightMode)*(1.-.33*cloudiness);
++ vec3 studio=vec3(.92,.97,1.)*softKey;
+  float nv=max(dot(N,V),.001),nl=max(dot(N,sunDirection),0.);
+@@ -183,3 +195,5 @@
+    float belt=smoothstep(-.055,.052,R.y);
+-   c*=.81+.19*belt;
++   c*=.88+.12*belt;
++   c+=studio*(.055+.135*pow(1.-nv,3.))*oc;
++   c+=vec3(.009,.011,.014)*smoothstep(.16,.88,pos.y)*oc;
+    c+=sky(R,.045)*.046*oc*(.28+.72*belt);
+@@ -203,3 +217,3 @@
+     c+=sky(R,.037)*(.065+.083*horizon)*vec3(.85,.96,1.);
+-    c*=.64+.35*horizon;
++    c*=.64+.35*horizon;c+=studio*f*.67;
+   }
+@@ -269,2 +283,4 @@
+  }
++ if(matType==10||matType==7)c+=studio*.29*oc;
++ if(matType==3||matType==4)c+=studio*.16;
+  c*=gap;
+@@ -306,3 +322,4 @@
+ const white=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,white);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+-const textures=await Promise.all(j.images.map(async img=>{let v=j.bufferViews[img.bufferView],bm=await createImageBitmap(new Blob([bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength)],{type:img.mimeType}),{colorSpaceConversion:'none'});let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bm);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);bm.close();return t}));
++$('cinematic-still').style.objectFit='contain';const af=gl.getExtension('EXT_texture_filter_anisotropic');
++const textures=await Promise.all(j.images.map(async img=>{let v=j.bufferViews[img.bufferView],bm=await createImageBitmap(new Blob([bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength)],{type:img.mimeType}),{colorSpaceConversion:'none'});let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bm);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);if(af)gl.texParameterf(gl.TEXTURE_2D,af.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));bm.close();return t}));
+ const texFor=o=>o?textures[j.textures[o.index].source]:white;
+@@ -382,3 +399,3 @@
+ canvas.onpointermove=e=>{if(!pointers.has(e.pointerId))return;let last=pointers.get(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);if(pointers.size===2){let z=len();if(pinch>0)dist=Math.max(5.5,Math.min(14,dist*pinch/z));pinch=z;}else{yaw-=(e.clientX-last[0])*.009;pitch=Math.max(-.10,Math.min(.9,pitch+(e.clientY-last[1])*.007));}dirty=true;ensureFrame()};
+-canvas.onpointerup=canvas.onpointercancel=e=>{pointers.delete(e.pointerId);pinch=0;updateCinematic();ensureFrame()};canvas.ondblclick=()=>window.resetSceneCamera();
++canvas.onpointerup=canvas.onpointercancel=e=>{pointers.delete(e.pointerId);dirty=true;pinch=0;updateCinematic();ensureFrame()};canvas.ondblclick=()=>window.resetSceneCamera();
+ canvas.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(5.5,Math.min(14,dist*Math.exp(e.deltaY*.001)));updateCinematic();dirty=true;ensureFrame()},{passive:false});
+@@ -447,3 +464,8 @@
+ function streetView(){return !weather.night && weather.kind==="clear"}
+-function render(){const dpr=Math.min(Math.max(1.5,(devicePixelRatio||1)*1.12),speed>0?1.8:2.5,Math.sqrt(3600000/Math.max(1,canvas.clientWidth*canvas.clientHeight))),w=Math.max(1,Math.round(canvas.clientWidth*dpr)),h=Math.max(1,Math.round(canvas.clientHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
++const limit=Math.min(4096,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)||4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)||4096);
++function render(){
++ const cw=Math.max(1,canvas.clientWidth),ch=Math.max(1,canvas.clientHeight),mobile=speed>.5||pointers.size>0;
++ const native=Math.max(1,devicePixelRatio||1);
++ const dpr=Math.min(mobile?Math.min(native*1.1,2):Math.max(2,native*1.45),Math.sqrt((mobile?2457600:8294400)/(cw*ch)),Math.min(limit,3840)/cw,Math.min(limit,2160)/ch);
++ const w=Math.max(1,Math.round(cw*dpr)),h=Math.max(1,Math.round(ch*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  const street=streetView(),offset=street?Math.max(0,1-Math.abs(yaw-.76)/.72):0;
+--- a/app/src/main/java/ru/logancontrol/pro/MainActivity.java
++++ b/app/src/main/java/ru/logancontrol/pro/MainActivity.java
+@@ -421,3 +421,3 @@
+         addButton(keys,"Получить ключ",v->{try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://yandex.ru/dev/weather/doc/ru/concepts/api")));}catch(Exception e){key.setError("Браузер недоступен");}});panel.addView(keys);
+-        CheckBox live=new CheckBox(this);live.setTextColor(WHITE);live.setText("Всегда показывать интерактивную 3D-модель");live.setChecked(getPreferences(0).getBoolean("live3d",false));live.setOnCheckedChangeListener((b,on)->getPreferences(0).edit().putBoolean("live3d",on).apply());panel.addView(live);
++        CheckBox live=new CheckBox(this);live.setTextColor(WHITE);live.setText("Детальная 3D-сцена до 4K на стоянке");live.setChecked(getPreferences(0).getBoolean("live3d",true));live.setOnCheckedChangeListener((b,on)->getPreferences(0).edit().putBoolean("live3d",on).apply());panel.addView(live);
+     }
+@@ -471,3 +471,3 @@
+     private void attachCar(){
+-        final WebView view=new WebView(this);carWeb=view;view.setBackgroundColor(Color.TRANSPARENT);view.getSettings().setJavaScriptEnabled(true);view.getSettings().setAllowFileAccess(false);view.getSettings().setAllowContentAccess(false);view.getSettings().setBlockNetworkLoads(true);view.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;} @Override public void onPageFinished(WebView w,String url){if(carWeb==w){sceneReady=true;w.evaluateJavascript("window.setSceneRealism&&window.setSceneRealism("+(!getPreferences(0).getBoolean("live3d",false))+")",null);syncSceneWeather();applyView();}}});
++        final WebView view=new WebView(this);carWeb=view;view.setBackgroundColor(Color.TRANSPARENT);view.getSettings().setJavaScriptEnabled(true);view.getSettings().setAllowFileAccess(false);view.getSettings().setAllowContentAccess(false);view.getSettings().setBlockNetworkLoads(true);view.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;} @Override public void onPageFinished(WebView w,String url){if(carWeb==w){sceneReady=true;w.evaluateJavascript("window.setSceneRealism&&window.setSceneRealism("+(!getPreferences(0).getBoolean("live3d",true))+")",null);syncSceneWeather();applyView();}}});
+         content.addView(view,new FrameLayout.LayoutParams(1,1));content.post(()->{if(carWeb!=view)return;float sc=Math.min(content.getWidth()/1280f,content.getHeight()/570f);FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.max(1,(int)(630*sc)),Math.max(1,(int)(300*sc)));lp.leftMargin=(int)((content.getWidth()-1280*sc)/2+325*sc);lp.topMargin=(int)((content.getHeight()-570*sc)/2+54*sc);view.setLayoutParams(lp);});view.loadUrl("file:///android_asset/logan3d.html");
